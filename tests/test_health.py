@@ -216,3 +216,48 @@ def test_failing_disk_is_bad() -> None:
 
 def test_disk_without_smart_is_unknown() -> None:
     assert assess(real("sata_no_smart.json")).status is HealthStatus.UNKNOWN
+
+
+# --- Attributs en cause (surbrillance dans le tableau) -----------------------------
+
+def test_good_disk_has_no_attribute_issue() -> None:
+    assert assess(real("sata.json")).attribute_issues == {}
+
+
+def test_reallocated_sectors_flag_attribute_5_only() -> None:
+    issues = assess(real("sata_reallocated.json")).attribute_issues
+    assert set(issues) == {5}
+    assert issues[5].status is HealthStatus.CAUTION
+    assert issues[5].reasons == ("secteurs réalloués : 8",)
+
+
+def test_attribute_issue_keeps_worst_status_and_all_reasons() -> None:
+    # Attribut 5 : pre-fail au seuil (Mauvais) ET brut > 0 (Attention).
+    issues = assess(real("sata_failing.json")).attribute_issues
+    assert set(issues) == {5}
+    assert issues[5].status is HealthStatus.BAD
+    assert len(issues[5].reasons) == 2
+
+
+def test_global_reasons_are_not_attached_to_attributes() -> None:
+    result = assess(replace(HEALTHY_ATA, exit_status=SmartctlExit.DISK_FAILING))
+    assert result.status is HealthStatus.BAD
+    assert result.attribute_issues == {}
+
+
+def test_past_failure_flags_its_attribute() -> None:
+    report = with_attr(HEALTHY_ATA, attr(190, value=40, thresh=45, when_failed="past"))
+    assert assess(report).attribute_issues[190].status is HealthStatus.CAUTION
+
+
+@pytest.mark.parametrize("changes, attr_id, status", [
+    ({"critical_warning": 1}, 1, HealthStatus.BAD),
+    ({"available_spare": 5}, 3, HealthStatus.BAD),
+    ({"percentage_used": 95}, 5, HealthStatus.CAUTION),
+    ({"media_errors": 2}, 14, HealthStatus.CAUTION),
+])
+def test_nvme_issues_use_displayed_ids(changes: dict[str, int], attr_id: int,
+                                       status: HealthStatus) -> None:
+    issues = assess(with_nvme(**changes)).attribute_issues
+    assert set(issues) == {attr_id}
+    assert issues[attr_id].status is status

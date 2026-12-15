@@ -40,6 +40,34 @@ class SmartctlExit(IntFlag):
         return bool(self & (SmartctlExit.COMMAND_LINE_ERROR | SmartctlExit.DEVICE_OPEN_FAILED))
 
 
+# Champs du journal de santé NVMe, dans l'ordre de la spécification. Ils sont
+# affichés comme des attributs numérotés à partir de 1 (comme CrystalDiskInfo).
+NVME_FIELDS: tuple[tuple[str, str], ...] = (
+    ("critical_warning", "Critical Warning"),
+    ("temperature", "Composite Temperature"),
+    ("available_spare", "Available Spare"),
+    ("available_spare_threshold", "Available Spare Threshold"),
+    ("percentage_used", "Percentage Used"),
+    ("data_units_read", "Data Units Read"),
+    ("data_units_written", "Data Units Written"),
+    ("host_reads", "Host Read Commands"),
+    ("host_writes", "Host Write Commands"),
+    ("controller_busy_time", "Controller Busy Time"),
+    ("power_cycles", "Power Cycles"),
+    ("power_on_hours", "Power On Hours"),
+    ("unsafe_shutdowns", "Unsafe Shutdowns"),
+    ("media_errors", "Media and Data Integrity Errors"),
+    ("num_err_log_entries", "Number of Error Information Log Entries"),
+    ("warning_temp_time", "Warning Composite Temperature Time"),
+    ("critical_comp_time", "Critical Composite Temperature Time"),
+)
+
+
+def nvme_attribute_id(key: str) -> int:
+    """ID affiché pour un champ NVMe (« media_errors » -> 14)."""
+    return [k for k, _ in NVME_FIELDS].index(key) + 1
+
+
 class SmartErrorKind(Enum):
     SMARTCTL_MISSING = "smartctl_missing"
     AUTH_CANCELLED = "auth_cancelled"        # dialogue pkexec fermé (code 126)
@@ -124,6 +152,16 @@ class SmartReport:
 
 
 @dataclass(frozen=True)
+class AttributeIssue:
+    """Pourquoi un attribut du tableau contribue à l'état Attention / Mauvais."""
+
+    status: HealthStatus  # CAUTION ou BAD (le pire si plusieurs règles s'appliquent)
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class HealthAssessment:
     status: HealthStatus
     reasons: tuple[str, ...] = ()
+    # Attributs en cause, par identifiant (ID ATA, ou ID NVMe de NVME_FIELDS).
+    attribute_issues: dict[int, AttributeIssue] = field(default_factory=dict, hash=False)

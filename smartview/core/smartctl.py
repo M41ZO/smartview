@@ -14,6 +14,7 @@ import shutil
 from typing import Any
 
 from .models import (
+    NVME_FIELDS,
     Disk,
     DriveKind,
     NvmeHealthLog,
@@ -41,28 +42,6 @@ DEVICE_PATH_RE = re.compile(r"^/dev/(sd[a-z]{1,2}|nvme[0-9]{1,2}(n[0-9]{1,2})?|h
 # Codes de sortie propres à pkexec (cf. man pkexec).
 PKEXEC_DISMISSED = 126
 PKEXEC_NOT_AUTHORIZED = 127
-
-# Champs du journal de santé NVMe, dans l'ordre de la spécification
-# (même numérotation que CrystalDiskInfo : 01 à 11 en hexadécimal).
-NVME_FIELDS: tuple[tuple[str, str], ...] = (
-    ("critical_warning", "Critical Warning"),
-    ("temperature", "Composite Temperature"),
-    ("available_spare", "Available Spare"),
-    ("available_spare_threshold", "Available Spare Threshold"),
-    ("percentage_used", "Percentage Used"),
-    ("data_units_read", "Data Units Read"),
-    ("data_units_written", "Data Units Written"),
-    ("host_reads", "Host Read Commands"),
-    ("host_writes", "Host Write Commands"),
-    ("controller_busy_time", "Controller Busy Time"),
-    ("power_cycles", "Power Cycles"),
-    ("power_on_hours", "Power On Hours"),
-    ("unsafe_shutdowns", "Unsafe Shutdowns"),
-    ("media_errors", "Media and Data Integrity Errors"),
-    ("num_err_log_entries", "Number of Error Information Log Entries"),
-    ("warning_temp_time", "Warning Composite Temperature Time"),
-    ("critical_comp_time", "Critical Composite Temperature Time"),
-)
 
 
 # --------------------------------------------------------------------------

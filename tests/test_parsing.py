@@ -216,3 +216,11 @@ def test_parse_real_nvme_report() -> None:
     assert report.nvme_log is not None
     assert report.attributes[0].name == "Critical Warning"
     assert all(a.value is None and a.threshold is None for a in report.attributes)
+
+
+def test_nvme_attribute_ids_follow_spec_order() -> None:
+    from smartview.core.models import nvme_attribute_id
+
+    assert nvme_attribute_id("critical_warning") == 1
+    assert nvme_attribute_id("percentage_used") == 5
+    assert nvme_attribute_id("media_errors") == 14
