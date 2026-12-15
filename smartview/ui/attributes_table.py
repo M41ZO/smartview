@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableView, QWidge
 
 from smartview.core.models import AttributeIssue, HealthStatus, SmartAttribute
 
-from .widgets import STATUS_STYLES, format_count, status_icon
+from .widgets import STATUS_STYLES, format_count, sentence, status_icon
 
 COLUMNS = ("ID", "Attribut", "Actuelle", "Pire", "Seuil", "Valeur brute")
 COL_ID, COL_NAME, COL_VALUE, COL_WORST, COL_THRESHOLD, COL_RAW = range(len(COLUMNS))
@@ -136,7 +136,7 @@ class AttributesModel(QAbstractTableModel):
         if col == COL_RAW:
             lines.append(f"Valeur brute : {format_count(attr.raw_value)} (0x{attr.raw_value:012X})")
         if issue is not None:
-            lines.extend(r[:1].upper() + r[1:] for r in issue.reasons)
+            lines.extend(sentence(r) for r in issue.reasons)
         return "\n".join(lines) or None
 
     # --- API de l'application ------------------------------------------------------

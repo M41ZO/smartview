@@ -55,6 +55,10 @@ class CommandRunner(QObject):
         """Abandonne la commande en cours : aucun signal ne sera émis pour elle."""
         raise NotImplementedError
 
+    def shutdown(self, wait_ms: int) -> None:
+        """Arrêt à la fermeture de l'application ; peut attendre au plus ~wait_ms."""
+        self.cancel()
+
 
 class ProcessRunner(CommandRunner):
     def __init__(self, timeout_ms: int = DEFAULT_TIMEOUT_MS, parent: QObject | None = None) -> None:
@@ -84,6 +88,25 @@ class ProcessRunner(CommandRunner):
         self._timer.stop()
         if proc is not None and proc.state() != QProcess.ProcessState.NotRunning:
             proc.kill()
+
+    def shutdown(self, wait_ms: int) -> None:
+        """Termine proprement le processus en cours.
+
+        Tant que pkexec attend le mot de passe, il garde l'UID réel de
+        l'utilisateur : SIGTERM l'arrête et ferme la fenêtre polkit. Une fois
+        autorisé, pkexec se remplace (execv) par smartctl/le helper, qui tourne
+        alors en root et ne peut plus recevoir nos signaux : on attend qu'il
+        se termine de lui-même (smartctl -a ne dure que quelques secondes).
+        L'attente est bornée, et la fenêtre est déjà masquée à ce moment-là.
+        """
+        proc, self._process = self._process, None
+        self._timer.stop()
+        if proc is None or proc.state() == QProcess.ProcessState.NotRunning:
+            return
+        proc.terminate()
+        if not proc.waitForFinished(wait_ms):
+            proc.kill()
+            proc.waitForFinished(1000)
 
     def _on_finished(self, proc: QProcess, code: int, status: QProcess.ExitStatus) -> None:
         proc.deleteLater()
@@ -238,6 +261,13 @@ class SmartService(QObject):
         self._runner.cancel()
         self._queue.clear()
         self._current = None
+        self._set_busy(False)
+
+    def shutdown(self, wait_ms: int = 5000) -> None:
+        """À la fermeture : vide la file et termine le processus en cours."""
+        self._queue.clear()
+        self._current = None
+        self._runner.shutdown(wait_ms)
         self._set_busy(False)
 
     # --- déroulement ---------------------------------------------------------

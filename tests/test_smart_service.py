@@ -9,20 +9,11 @@ from PySide6.QtCore import QEventLoop, QTimer
 
 from smartview.core.health import assess
 from smartview.core.models import Disk, HealthStatus, SmartError, SmartErrorKind, SmartReport
-from smartview.ui.smart_service import CommandRunner, DemoRunner, ProcessRunner, SmartService
+from smartview.ui.smart_service import DemoRunner, ProcessRunner, SmartService
+
+from .qt_helpers import ScriptedRunner, wait_until
 
 pytestmark = pytest.mark.usefixtures("qapp")
-
-
-def wait_until(predicate, timeout_ms: int = 5000) -> None:  # type: ignore[no-untyped-def]
-    loop = QEventLoop()
-    poll = QTimer()
-    poll.timeout.connect(lambda: predicate() and loop.quit())
-    poll.start(10)
-    QTimer.singleShot(timeout_ms, loop.quit)
-    loop.exec()
-    poll.stop()
-    assert predicate(), "délai dépassé"
 
 
 class Recorder:
@@ -47,26 +38,6 @@ class RecordingDemoRunner(DemoRunner):
         self.commands.append(argv)
         self.overlaps += self._timer.isActive()  # une commande encore en cours ?
         super().start(argv)
-
-
-class ScriptedRunner(CommandRunner):
-    """Renvoie des réponses prédéfinies, dans l'ordre."""
-
-    def __init__(self, responses: list[tuple[int, str, str] | SmartError]) -> None:
-        super().__init__()
-        self.responses = responses
-        self.commands: list[list[str]] = []
-
-    def start(self, argv: list[str]) -> None:
-        self.commands.append(argv)
-        response = self.responses.pop(0)
-        if isinstance(response, SmartError):
-            QTimer.singleShot(0, lambda: self.failed.emit(response))
-        else:
-            QTimer.singleShot(0, lambda: self.finished.emit(*response))
-
-    def cancel(self) -> None:
-        pass
 
 
 SCAN_TWO = ('{"smartctl": {"exit_status": 0}, "devices": ['

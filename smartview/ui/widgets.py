@@ -14,9 +14,40 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from smartview.core.models import HealthAssessment, HealthStatus
+from smartview.core.models import HealthAssessment, HealthStatus, SmartError, SmartErrorKind
 
 NO_VALUE = "—"
+
+ERROR_MESSAGES: dict[SmartErrorKind, str] = {
+    SmartErrorKind.SMARTCTL_MISSING:
+        "smartctl est introuvable. Installez smartmontools : sudo apt install smartmontools",
+    SmartErrorKind.AUTH_CANCELLED:
+        "Authentification annulée : les disques n'ont pas été relus.",
+    SmartErrorKind.AUTH_DENIED:
+        "Autorisation refusée par polkit : impossible de lire les données SMART.",
+    SmartErrorKind.PERMISSION_DENIED:
+        "Permission refusée à l'ouverture du disque (smartctl n'a pas les droits root).",
+    SmartErrorKind.USB_BRIDGE_UNKNOWN:
+        "Adaptateur USB non reconnu, même avec -d sat : SMART inaccessible par ce boîtier.",
+    SmartErrorKind.UNKNOWN_DEVICE_TYPE:
+        "Type de disque non détecté par smartctl.",
+    SmartErrorKind.DEVICE_NOT_FOUND:
+        "Disque introuvable : il a peut-être été débranché.",
+    SmartErrorKind.DEVICE_OPEN_FAILED:
+        "Impossible d'ouvrir le disque.",
+    SmartErrorKind.INVALID_OUTPUT:
+        "Réponse de smartctl illisible.",
+    SmartErrorKind.HELPER_REFUSED:
+        "Requête refusée par smartview-helper (disque ou type non pris en charge).",
+    SmartErrorKind.LAUNCH_FAILED:
+        "Impossible de lancer pkexec. Le paquet pkexec (polkit) est-il installé ?",
+    SmartErrorKind.TIMEOUT:
+        "smartctl n'a pas répondu à temps.",
+}
+
+
+def describe_error(error: SmartError) -> str:
+    return ERROR_MESSAGES.get(error.kind, error.kind.value)
 
 
 @dataclass(frozen=True)
@@ -58,6 +89,16 @@ def format_count(value: int | None, unit: str = "") -> str:
         return NO_VALUE
     text = _group_thousands(value)
     return f"{text} {unit}" if unit else text
+
+
+COMMAND_NAMES = ("smartctl", "pkexec", "smartview-helper")
+
+
+def sentence(text: str) -> str:
+    """Majuscule initiale, sauf si la phrase commence par un nom de commande."""
+    if not text or text.split(" ", 1)[0] in COMMAND_NAMES:
+        return text
+    return text[0].upper() + text[1:]
 
 
 def format_temperature(celsius: int | None) -> str:
@@ -139,7 +180,7 @@ class HealthIndicator(_Tile):
         shown = list(reasons[: self.MAX_VISIBLE_REASONS])
         if len(reasons) > len(shown):
             shown.append(f"… et {len(reasons) - len(shown)} autre(s)")
-        self.detail_label.setText("\n".join(r[:1].upper() + r[1:] for r in shown))
+        self.detail_label.setText("\n".join(sentence(r) for r in shown))
         self.detail_label.setVisible(bool(shown))
         self.setToolTip("\n".join(reasons))
         self.setAccessibleName(f"État de santé : {style.label}")
@@ -150,6 +191,44 @@ class HealthIndicator(_Tile):
             f" border-radius: 6px; border: none; }}"
             f"#healthIndicator QLabel {{ color: {style.foreground}; background: transparent; }}"
         )
+
+
+class MessageBar(QFrame):
+    """Bandeau d'information ou d'erreur, masqué quand il n'y a rien à dire.
+
+    Fond : couleur d'état semi-transparente sur le fond du thème ; le texte
+    garde la couleur du thème (lisible en clair comme en sombre).
+    """
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("messageBar")
+        self.label = QLabel()
+        self.label.setWordWrap(True)
+        self.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 6, 10, 6)
+        layout.addWidget(self.label)
+        self.hide()
+
+    def show_message(self, text: str, status: HealthStatus = HealthStatus.CAUTION,
+                     details: str = "") -> None:
+        color = QColor(STATUS_STYLES[status].background)
+        self.setStyleSheet(
+            f"#messageBar {{ background-color: rgba({color.red()}, {color.green()},"
+            f" {color.blue()}, 70); border: 1px solid {color.name()}; border-radius: 4px; }}"
+            f"#messageBar QLabel {{ background: transparent; }}")
+        self.label.setText(text)
+        self.setToolTip(details)
+        self.show()
+
+    def show_error(self, error: SmartError) -> None:
+        self.show_message(describe_error(error), HealthStatus.BAD, error.detail)
+
+    def clear(self) -> None:
+        self.label.clear()
+        self.setToolTip("")
+        self.hide()
 
 
 class TemperatureDisplay(_Tile):

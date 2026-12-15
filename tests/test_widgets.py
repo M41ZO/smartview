@@ -108,3 +108,11 @@ def test_status_icon_has_status_color() -> None:
     image = status_icon(HealthStatus.BAD, 14).pixmap(14, 14).toImage()
     assert image.pixelColor(7, 7).name() == STATUS_STYLES[HealthStatus.BAD].background
     assert image.pixelColor(0, 0).alpha() == 0  # coin transparent
+
+
+def test_sentence_keeps_command_names_lowercase() -> None:
+    from smartview.ui.widgets import sentence
+
+    assert sentence("secteurs réalloués : 8") == "Secteurs réalloués : 8"
+    assert sentence("smartctl signale un disque en échec") == "smartctl signale un disque en échec"
+    assert sentence("") == ""
