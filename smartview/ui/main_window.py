@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import QSettings, QTimer
-from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -35,7 +35,14 @@ from smartview.core.models import (
 from .disk_tab import DiskPage, DiskSelector
 from .smart_service import GLOBAL_ERRORS, SmartService
 from .theme import NeuSurface
-from .widgets import AppTitle, MessageBar, NeuButton, ThemeButton, describe_error, muted
+from .widgets import (
+    AppTitle,
+    MessageBar,
+    RefreshButton,
+    ThemeButton,
+    describe_error,
+    muted,
+)
 
 # Erreurs qui signifient « ce disque n'est plus là » : bouton grisé.
 ABSENT_ERRORS = frozenset({SmartErrorKind.DEVICE_NOT_FOUND})
@@ -86,7 +93,8 @@ class MainWindow(QMainWindow):
         self.resize(900, 680)
 
         # Barre d'outils
-        self.refresh_action = QAction(QIcon.fromTheme("view-refresh"), "Rafraîchir", self)
+        # Sans icône du thème système : RefreshButton peint sa propre flèche.
+        self.refresh_action = QAction("Rafraîchir", self)
         self.refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
         self.refresh_action.setToolTip("Relire l'état SMART de tous les disques (F5)")
         # triggered transmet un booléen « checked » : on ne le branche pas sur refresh().
@@ -105,7 +113,7 @@ class MainWindow(QMainWindow):
         # Barre du haut : bouton en relief lié à l'action (F5, grisé pendant une
         # lecture), choix de l'intervalle dans une pastille en creux.
         self.addAction(self.refresh_action)  # raccourci actif dans toute la fenêtre
-        self.refresh_button = NeuButton()
+        self.refresh_button = RefreshButton()
         self.refresh_button.setDefaultAction(self.refresh_action)
         self.auto_box = NeuSurface(inset=True, radius=16, padding=(14, 2))
         auto_layout = QHBoxLayout(self.auto_box)

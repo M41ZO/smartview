@@ -582,3 +582,50 @@ class ThemeButton(NeuButton):
             half.arcTo(circle, 90, 180)
             half.closeSubpath()
             painter.fillPath(half, color)
+
+
+class RefreshButton(NeuButton):
+    """Bouton Rafraîchir : flèche circulaire peinte dans la couleur du texte.
+
+    Pas d'icône du thème système : sa couleur ne suit pas la palette de
+    SmartView et la flèche devenait indiscernable sur le fond.
+    """
+
+    ICON = 16
+
+    def content_size(self) -> QSize:
+        metrics = self.fontMetrics()
+        return QSize(self.ICON + 8 + metrics.horizontalAdvance(self.text()),
+                     max(metrics.height(), self.ICON))
+
+    def paint_content(self, painter: QPainter, face: QRectF, color: QColor) -> None:
+        content = self.content_size()
+        x = face.center().x() - content.width() / 2
+        box = QRectF(x, face.center().y() - self.ICON / 2, self.ICON, self.ICON)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Arc de 290°, puis pointe de flèche à son extrémité.
+        ring = box.adjusted(2, 2, -2, -2)
+        start, span = 60, 290  # degrés, sens trigonométrique (convention Qt)
+        painter.setPen(QPen(color, 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawArc(ring, start * 16, span * 16)
+        end = math.radians(start + span)
+        radius = ring.width() / 2
+        cx, cy = ring.center().x(), ring.center().y()
+        tip_base = QPointF(cx + radius * math.cos(end), cy - radius * math.sin(end))
+        tangent = QPointF(-math.sin(end), -math.cos(end))   # sens de parcours de l'arc
+        normal = QPointF(math.cos(end), -math.sin(end))     # vers l'extérieur
+        head = QPainterPath()
+        head.moveTo(tip_base + tangent * 3.6)
+        head.lineTo(tip_base + normal * 3.4)
+        head.lineTo(tip_base - normal * 3.4)
+        head.closeSubpath()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.fillPath(head, color)
+
+        painter.setPen(color)
+        text_x = box.right() + 8
+        painter.drawText(QRectF(text_x, face.top(), face.right() - text_x, face.height()),
+                         int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                         self.text())

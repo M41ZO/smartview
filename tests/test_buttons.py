@@ -170,3 +170,38 @@ def test_buttons_take_focus_from_keyboard_only() -> None:
 
     for button in (NeuButton(), DiskButton("/dev/sda"), ThemeButton()):
         assert button.focusPolicy() == Qt.FocusPolicy.TabFocus  # pas d'anneau après un clic
+
+
+def _icon_pixels_near(image: QImage, color: str, box_width: int = 22) -> int:
+    """Nombre de pixels proches de `color` dans la zone de l'icône (à gauche du texte)."""
+    from PySide6.QtGui import QColor
+
+    target = QColor(color)
+    count = 0
+    left = SHADOW_MARGIN + 6
+    for x in range(left, left + box_width):
+        for y in range(SHADOW_MARGIN, image.height() - SHADOW_MARGIN):
+            c = image.pixelColor(x, y)
+            if abs(c.red() - target.red()) + abs(c.green() - target.green()) \
+                    + abs(c.blue() - target.blue()) < 60:
+                count += 1
+    return count
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["clair", "sombre"])
+def test_refresh_arrow_is_painted_in_text_color(qapp, dark: bool) -> None:  # type: ignore[no-untyped-def]
+    # Régression : l'icône du thème système était indiscernable sur le fond.
+    from smartview.ui import theme
+    from smartview.ui.widgets import RefreshButton
+
+    if dark:
+        theme.apply(qapp, theme.DARK)
+    button = RefreshButton()
+    button.setText("Rafraîchir")
+    assert button.icon().isNull()  # aucune icône du système
+    image = render(button)
+    assert _icon_pixels_near(image, theme.current().text) >= 12  # flèche bien visible
+    button.setEnabled(False)
+    disabled = render(button)
+    assert _icon_pixels_near(disabled, theme.current().text) < 3  # grisée…
+    assert _icon_pixels_near(disabled, theme.current().muted) >= 12  # …mais présente
