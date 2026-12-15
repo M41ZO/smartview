@@ -1,0 +1,8 @@
+# Fichiers de développement exclus du paquet source (« tar-ignore » seul :
+# conserve aussi les exclusions par défaut de dpkg-source).
+tar-ignore
+tar-ignore = .venv
+tar-ignore = .pytest_cache
+tar-ignore = __pycache__
+tar-ignore = *.egg-info
+tar-ignore = build

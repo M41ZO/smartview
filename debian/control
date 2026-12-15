@@ -1,0 +1,32 @@
+Source: smartview
+Section: admin
+Priority: optional
+Maintainer: maizo <296987703+M41ZO@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               pybuild-plugin-pyproject,
+               python3-all,
+               python3-setuptools,
+               python3-pytest <!nocheck>,
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+X-Python3-Version: >= 3.11
+
+Package: smartview
+Architecture: all
+Depends: ${misc:Depends},
+         ${python3:Depends},
+         python3-pyside6.qtcore (>= 6.5),
+         python3-pyside6.qtgui (>= 6.5),
+         python3-pyside6.qtwidgets (>= 6.5),
+         smartmontools,
+         pkexec,
+         polkitd,
+Description: graphical viewer for the SMART health status of disks
+ SmartView shows the SMART status of SATA HDDs, SATA SSDs, NVMe drives and
+ USB disks, using smartctl (smartmontools) in JSON mode.
+ .
+ For each disk it displays an overall health state (good, caution, bad or
+ unknown) with its reasons, the temperature, identity information and the
+ table of SMART attributes. Reading runs through a small read-only helper
+ started with pkexec; the graphical interface never runs as root.

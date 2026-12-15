@@ -1,0 +1,24 @@
+#!/usr/bin/make -f
+
+export PYBUILD_NAME = smartview
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild
+
+# Dépendances déclarées dans debian/control : pas de déduction depuis
+# pyproject.toml (« PySide6 » y est un nom pip, sans paquet Debian homonyme).
+override_dh_python3:
+	dh_python3 --no-guessing-deps
+
+# Tests du cœur (sans Qt, sans root, sans matériel) pendant la construction.
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	PYTHONPATH=$(CURDIR) python3 -m pytest -q -p no:cacheprovider \
+		tests/test_parsing.py tests/test_health.py \
+		tests/test_temperature.py tests/test_attributes.py
+endif
+
+# Le helper est lancé par pkexec : il doit rester exécutable.
+override_dh_fixperms:
+	dh_fixperms
+	chmod 0755 debian/smartview/usr/libexec/smartview/smartview-helper

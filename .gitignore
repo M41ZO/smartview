@@ -14,3 +14,11 @@ dist/
 *.woff
 *.woff2
 !smartview/fonts/*.ttf
+
+# Construction du paquet Debian
+debian/.debhelper/
+debian/smartview/
+debian/files
+debian/*.substvars
+debian/debhelper-build-stamp
+debian/*.log

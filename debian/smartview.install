@@ -1,0 +1,3 @@
+polkit/smartview-helper usr/libexec/smartview/
+polkit/org.smartview.read-smart.policy usr/share/polkit-1/actions/
+data/smartview.desktop usr/share/applications/

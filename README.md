@@ -33,9 +33,50 @@ et Qt 6 (PySide6).
 - Titre « SmartView » en haut à droite, dans la police UnifrakturMaguntia,
   livrée avec l'application (voir [Crédits](#crédits)).
 
-## Installation (Debian / Ubuntu)
+## Installation
 
-### 1. Dépendances système
+### Paquet Debian (recommandé)
+
+Pour **Debian 13 (trixie) et ses dérivées** (Parrot 7, Kali…). Le paquet
+utilise le PySide6 de la distribution (6.5 ou plus récent requis), qui
+n'existe pas sous Debian 12.
+
+Construction, depuis le dossier du projet :
+
+```sh
+sudo apt install debhelper dh-python pybuild-plugin-pyproject python3-all \
+    python3-setuptools python3-pytest devscripts lintian
+dpkg-buildpackage -us -uc -b        # produit ../smartview_0.1.0_all.deb
+lintian ../smartview_0.1.0_all.deb  # contrôle de conformité (facultatif)
+```
+
+Installation (apt installe aussi PySide6, smartmontools et pkexec) :
+
+```sh
+sudo apt install ../smartview_0.1.0_all.deb
+```
+
+Le paquet installe la commande `smartview`, l'entrée de menu (catégorie
+*Système*), le helper polkit et son action. Aucune autre étape n'est
+nécessaire ; le mot de passe administrateur est demandé à la lecture. Pour
+désinstaller : `sudo apt remove smartview`.
+
+**Facultatif : lecture sans mot de passe.** La règle de groupe n'est pas
+activée par le paquet ; un exemple est fourni. Pour l'activer :
+
+```sh
+sudo groupadd --system smartview
+sudo install -m 0644 /usr/share/doc/smartview/examples/50-smartview.rules \
+    /etc/polkit-1/rules.d/
+sudo usermod -aG smartview "$USER"   # puis se reconnecter
+```
+
+Depuis le dépôt, `sudo ./polkit/smartview-polkit.sh install --group` fait la
+même chose ; il ne modifie pas les fichiers fournis par le paquet.
+
+### Installation manuelle (autres systèmes, développement)
+
+#### 1. Dépendances système
 
 ```sh
 sudo apt install smartmontools python3-venv
@@ -43,7 +84,7 @@ sudo apt install smartmontools python3-venv
 
 Python 3.11 ou plus récent est requis.
 
-### 2. SmartView
+#### 2. SmartView
 
 Depuis le dossier du projet, choisissez l'une des deux méthodes.
 
@@ -61,7 +102,7 @@ python3 -m venv .venv
 .venv/bin/pip install .
 ```
 
-### 3. Droits de lecture SMART (polkit)
+#### 3. Droits de lecture SMART (polkit)
 
 ```sh
 sudo ./polkit/smartview-polkit.sh install
@@ -70,7 +111,7 @@ sudo ./polkit/smartview-polkit.sh install
 Voir la section [Droits root et polkit](#droits-root-et-polkit), et l'option
 `--group` pour lire le SMART sans mot de passe.
 
-### 4. Entrée dans le menu des applications
+#### 4. Entrée dans le menu des applications
 
 Avec pipx :
 
@@ -329,3 +370,9 @@ Un test échoue tant qu'une fixture contient un identifiant réel.
   © 2009 Peter Wiegel, sous licence SIL Open Font License 1.1
   (`smartview/fonts/OFL.txt`). Les images `data/smartview-title-*.png` en
   sont tirées ; pour les régénérer : `python -I tools/render_title.py`.
+
+## Licence
+
+SmartView est un logiciel libre, distribué sous la licence **GNU GPL
+version 3 ou ultérieure** (voir `LICENSE`). La police du titre est sous
+licence SIL OFL 1.1 (voir [Crédits](#crédits)).

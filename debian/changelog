@@ -1,0 +1,6 @@
+smartview (0.1.0) unstable; urgency=medium
+
+  * Première version : lecture SMART via smartctl (SATA, NVMe, USB), état
+    de santé, température, attributs, helper polkit en lecture seule.
+
+ -- maizo <296987703+M41ZO@users.noreply.github.com>  Tue, 15 Dec 2026 16:12:53 +0100
