@@ -32,6 +32,10 @@ def qapp(tmp_path_factory: pytest.TempPathFactory) -> Iterator[QApplication]:
     assert isinstance(app, QApplication)
     app.setOrganizationName("smartview-tests")
     app.setApplicationName("SmartView-tests")
+    from smartview.ui import theme
+
+    app.setStyle("Fusion")
+    theme.apply(app, theme.LIGHT)  # comme l'application, de façon déterministe
     yield app
 
 

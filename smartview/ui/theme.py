@@ -1,0 +1,278 @@
+"""Thème néomorphique de SmartView : palettes clair / sombre et surfaces.
+
+Principe du néomorphisme : les surfaces ont la couleur du fond et ressortent
+grâce à deux ombres, une claire en haut à gauche et une sombre en bas à
+droite (relief), ou à l'intérieur (creux). Qt ne dessine qu'une ombre par
+widget (QGraphicsDropShadowEffect) : les ombres sont donc peintes ici, puis
+gardées en cache.
+
+Le thème suit le choix clair / sombre du système (y compris s'il change
+pendant l'exécution), avec une palette propre à SmartView.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from PySide6.QtCore import QObject, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath, QPalette
+from PySide6.QtWidgets import QApplication, QFrame, QWidget
+
+from smartview.core.models import HealthStatus, TemperatureLevel
+
+
+@dataclass(frozen=True)
+class Theme:
+    name: str
+    background: str
+    light_shadow: str
+    dark_shadow: str
+    text: str
+    muted: str
+    accent: str
+    # Couleurs de TEXTE sur le fond (contraste ≥ 4.5:1, vérifié par test).
+    status_text: dict[HealthStatus, str] = field(hash=False)
+    temperature_text: dict[TemperatureLevel, str] = field(hash=False)
+
+
+LIGHT = Theme(
+    name="light", background="#e4e9f0", light_shadow="#ffffff", dark_shadow="#a9b4c6",
+    text="#2e3440", muted="#56616f", accent="#2f6fd0",
+    status_text={HealthStatus.GOOD: "#1a62b3", HealthStatus.CAUTION: "#7a5600",
+                 HealthStatus.BAD: "#b3261e", HealthStatus.UNKNOWN: "#56616f"},
+    temperature_text={TemperatureLevel.NORMAL: "#1a7347", TemperatureLevel.WARM: "#7a5600",
+                      TemperatureLevel.HOT: "#b3261e", TemperatureLevel.UNKNOWN: "#56616f"},
+)
+DARK = Theme(
+    name="dark", background="#2b2f35", light_shadow="#383d44", dark_shadow="#1c1f23",
+    text="#e3e6ea", muted="#a3abb6", accent="#3d8bfd",
+    status_text={HealthStatus.GOOD: "#5aa2f5", HealthStatus.CAUTION: "#f2c230",
+                 HealthStatus.BAD: "#ff6b6b", HealthStatus.UNKNOWN: "#a3abb6"},
+    temperature_text={TemperatureLevel.NORMAL: "#4cc38a", TemperatureLevel.WARM: "#f2c230",
+                      TemperatureLevel.HOT: "#ff6b6b", TemperatureLevel.UNKNOWN: "#a3abb6"},
+)
+
+_current: Theme = LIGHT
+
+
+class _Notifier(QObject):
+    changed = Signal()
+
+
+_notifier: _Notifier | None = None
+
+
+def notifier() -> _Notifier:
+    """Signal émis après chaque changement de thème (widgets aux couleurs dynamiques)."""
+    global _notifier
+    if _notifier is None:
+        _notifier = _Notifier()
+    return _notifier
+
+
+def current() -> Theme:
+    return _current
+
+
+# --------------------------------------------------------------------------
+# Application du thème
+# --------------------------------------------------------------------------
+
+def contrast_ratio(foreground: str, background: str) -> float:
+    """Rapport de contraste WCAG 2 entre deux couleurs."""
+    def luminance(hex_color: str) -> float:
+        color = QColor(hex_color)
+        channels = []
+        for value in (color.redF(), color.greenF(), color.blueF()):
+            channels.append(value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4)
+        red, green, blue = channels
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    lighter, darker = sorted((luminance(foreground), luminance(background)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def palette_for(theme: Theme) -> QPalette:
+    pal = QPalette()
+    bg, text, muted = QColor(theme.background), QColor(theme.text), QColor(theme.muted)
+    roles = {
+        QPalette.ColorRole.Window: bg, QPalette.ColorRole.Base: bg,
+        QPalette.ColorRole.AlternateBase: bg, QPalette.ColorRole.Button: bg,
+        QPalette.ColorRole.WindowText: text, QPalette.ColorRole.Text: text,
+        QPalette.ColorRole.ButtonText: text, QPalette.ColorRole.ToolTipBase: bg,
+        QPalette.ColorRole.ToolTipText: text, QPalette.ColorRole.PlaceholderText: muted,
+        QPalette.ColorRole.Highlight: QColor(theme.accent),
+        QPalette.ColorRole.HighlightedText: QColor("#ffffff"),
+        QPalette.ColorRole.Light: QColor(theme.light_shadow),
+        QPalette.ColorRole.Dark: QColor(theme.dark_shadow),
+        QPalette.ColorRole.Mid: QColor(theme.dark_shadow),
+    }
+    for role, color in roles.items():
+        pal.setColor(role, color)
+    for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text,
+                 QPalette.ColorRole.ButtonText):
+        pal.setColor(QPalette.ColorGroup.Disabled, role, muted)
+    return pal
+
+
+def stylesheet_for(theme: Theme) -> str:
+    """Feuille de style globale : infobulles, listes, barres de défilement, en-têtes."""
+    lo = QColor(theme.dark_shadow)
+    separator = f"rgba({lo.red()}, {lo.green()}, {lo.blue()}, 110)"
+    return f"""
+QToolTip {{ background: {theme.background}; color: {theme.text};
+            border: 1px solid {theme.dark_shadow}; border-radius: 6px; padding: 6px; }}
+QComboBox {{ background: transparent; border: none; padding: 2px 6px; color: {theme.text}; }}
+QComboBox QAbstractItemView {{ background: {theme.background}; color: {theme.text};
+    selection-background-color: {theme.accent}; selection-color: #ffffff;
+    border: 1px solid {theme.dark_shadow}; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle {{ background: {theme.dark_shadow}; border-radius: 3px; }}
+QScrollBar::handle:vertical {{ min-height: 24px; }}
+QScrollBar::handle:horizontal {{ min-width: 24px; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QHeaderView {{ background: transparent; }}
+QHeaderView::section {{ background: transparent; color: {theme.muted}; border: none;
+    padding: 6px 6px; font-weight: bold; }}
+QTableView {{ background: transparent; border: none; color: {theme.text};
+    selection-background-color: {theme.accent}; selection-color: #ffffff; }}
+QTableView::item {{ border-bottom: 1px solid {separator}; padding: 0 4px; }}
+QStatusBar {{ color: {theme.muted}; }}
+"""
+
+
+def apply(app: QApplication, theme: Theme) -> None:
+    global _current
+    _current = theme
+    app.setPalette(palette_for(theme))
+    app.setStyleSheet(stylesheet_for(theme))
+    _shadow_cache.clear()
+    notifier().changed.emit()
+
+
+def system_theme(app: QApplication) -> Theme:
+    """Thème clair ou sombre selon le système (repli : luminosité de la palette)."""
+    scheme = QGuiApplication.styleHints().colorScheme()
+    if scheme == Qt.ColorScheme.Dark:
+        return DARK
+    if scheme == Qt.ColorScheme.Light:
+        return LIGHT
+    return DARK if app.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
+
+
+def install(app: QApplication) -> None:
+    """Applique le thème du système et suit ses changements."""
+    app.setStyle("Fusion")  # rendu identique partout, piloté par notre palette
+    apply(app, system_theme(app))
+    QGuiApplication.styleHints().colorSchemeChanged.connect(
+        lambda scheme: apply(app, DARK if scheme == Qt.ColorScheme.Dark else LIGHT))
+
+
+# --------------------------------------------------------------------------
+# Surfaces en relief / en creux
+# --------------------------------------------------------------------------
+
+SHADOW_MARGIN = 10   # place réservée autour de la face pour les ombres
+SHADOW_OFFSET = 5    # décalage des ombres
+SHADOW_BLUR = 6      # facteur de flou (réduction puis agrandissement lissés)
+
+_shadow_cache: dict[tuple[object, ...], QImage] = {}
+_CACHE_LIMIT = 256
+
+
+def _blurred(path: QPainterPath, size: QSize, color: str, blur: int, dpr: float) -> QImage:
+    """Forme floutée par réduction / agrandissement lissés (proche d'un flou gaussien)."""
+    pixels = QSize(max(1, round(size.width() * dpr)), max(1, round(size.height() * dpr)))
+    image = QImage(pixels, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.scale(dpr, dpr)
+    painter.fillPath(path, QColor(color))
+    painter.end()
+    factor = max(1, round(blur * dpr))
+    small = image.scaled(max(1, pixels.width() // factor), max(1, pixels.height() // factor),
+                         Qt.AspectRatioMode.IgnoreAspectRatio,
+                         Qt.TransformationMode.SmoothTransformation)
+    result = small.scaled(pixels, Qt.AspectRatioMode.IgnoreAspectRatio,
+                          Qt.TransformationMode.SmoothTransformation)
+    result.setDevicePixelRatio(dpr)
+    return result
+
+
+def surface_image(size: QSize, radius: float, inset: bool, theme: Theme, dpr: float) -> QImage:
+    """Image complète d'une surface (ombres + face), mise en cache."""
+    key = (size.width(), size.height(), radius, inset, theme.name, dpr)
+    cached = _shadow_cache.get(key)
+    if cached is not None:
+        return cached
+    face = QRectF(0, 0, size.width(), size.height()).adjusted(
+        SHADOW_MARGIN, SHADOW_MARGIN, -SHADOW_MARGIN, -SHADOW_MARGIN)
+    face_path = QPainterPath()
+    face_path.addRoundedRect(face, radius, radius)
+
+    image = QImage(QSize(round(size.width() * dpr), round(size.height() * dpr)),
+                   QImage.Format.Format_ARGB32_Premultiplied)
+    image.setDevicePixelRatio(dpr)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    offset = SHADOW_OFFSET
+    if not inset:
+        for color, delta in ((theme.light_shadow, -offset), (theme.dark_shadow, offset)):
+            painter.drawImage(delta, delta, _blurred(face_path, size, color, SHADOW_BLUR, dpr))
+        painter.fillPath(face_path, QColor(theme.background))
+    else:
+        painter.fillPath(face_path, QColor(theme.background))
+        painter.setClipPath(face_path)
+        outside = QPainterPath()
+        outside.addRect(QRectF(-50, -50, size.width() + 100, size.height() + 100))
+        for color, delta in ((theme.dark_shadow, offset), (theme.light_shadow, -offset)):
+            hole = QPainterPath()
+            hole.addRoundedRect(face.translated(delta, delta), radius, radius)
+            painter.drawImage(0, 0, _blurred(outside.subtracted(hole), size, color,
+                                             SHADOW_BLUR - 1, dpr))
+    painter.end()
+    if len(_shadow_cache) >= _CACHE_LIMIT:
+        _shadow_cache.clear()
+    _shadow_cache[key] = image
+    return image
+
+
+def paint_surface(painter: QPainter, widget: QWidget, radius: float, inset: bool) -> None:
+    painter.drawImage(0, 0, surface_image(widget.size(), radius, inset, current(),
+                                          widget.devicePixelRatioF()))
+
+
+class NeuSurface(QFrame):
+    """Conteneur en relief (raised) ou en creux (inset).
+
+    Les marges intérieures réservent la place des ombres : le contenu se
+    place sur la face, comme dans un QFrame ordinaire.
+    """
+
+    def __init__(self, inset: bool = False, radius: float = 16, padding: tuple[int, int] = (14, 12),
+                 parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._inset = inset
+        self._radius = radius
+        horizontal, vertical = padding
+        self.setContentsMargins(SHADOW_MARGIN + horizontal, SHADOW_MARGIN + vertical,
+                                SHADOW_MARGIN + horizontal, SHADOW_MARGIN + vertical)
+        notifier().changed.connect(self.update)
+
+    @property
+    def inset(self) -> bool:
+        return self._inset
+
+    def set_inset(self, inset: bool) -> None:
+        if inset != self._inset:
+            self._inset = inset
+            self.update()
+
+    def paintEvent(self, _event: object) -> None:  # noqa: N802 (API Qt)
+        painter = QPainter(self)
+        paint_surface(painter, self, self._radius, self._inset)
+        painter.end()
