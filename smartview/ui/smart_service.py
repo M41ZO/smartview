@@ -152,6 +152,7 @@ DEMO_DISKS: dict[str, tuple[str, str]] = {
     # réussit à la nouvelle tentative avec -d sat.
     "/dev/sde": ("scsi", "error_usb_bridge_unknown.json"),
     "/dev/sdf": ("sat", "error_permission_denied.json"),
+    "/dev/sdg": ("sat", "sata_hot.json"),  # sain mais trop chaud (72 °C)
     "/dev/nvme0": ("nvme", "nvme.json"),
 }
 DEMO_USB_RETRY_FIXTURE = "sata.json"

@@ -63,6 +63,8 @@ def test_demo_refresh_full_flow() -> None:
     assert status["/dev/sdc"] is HealthStatus.BAD
     assert status["/dev/sdd"] is HealthStatus.UNKNOWN
     assert status["/dev/sde"] is HealthStatus.GOOD  # lu après la nouvelle tentative
+    assert status["/dev/sdg"] is HealthStatus.GOOD  # trop chaud, mais sain
+    assert rec.reports["/dev/sdg"].temperature_c == 72
     assert [(d.path, e.kind) for d, e in rec.errors] == \
         [("/dev/sdf", SmartErrorKind.PERMISSION_DENIED)]
 

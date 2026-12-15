@@ -66,3 +66,23 @@ def test_readable_ranges() -> None:
 def test_temperature_never_changes_health(celsius: int | None) -> None:
     base = report(DriveKind.SSD, 27)
     assert assess(replace(base, temperature_c=celsius)) == assess(base)
+
+
+# --- Cas dérivé sata_hot.json -------------------------------------------------------------
+
+def test_hot_fixture_is_too_hot_but_healthy() -> None:
+    import json
+
+    from smartview.core.health import assess
+    from smartview.core.models import HealthStatus
+    from smartview.core.smartctl import parse_report
+
+    from .conftest import fixture_text
+
+    text = fixture_text("sata_hot.json")
+    hot = parse_report(Disk("/dev/sdg", "sat"), text, json.loads(text)["smartctl"]["exit_status"])
+    assert hot.kind is DriveKind.SSD and hot.temperature_c == 72
+    assert assess_temperature(hot).level is TemperatureLevel.HOT
+    assert assess(hot).status is HealthStatus.GOOD
+    t194 = next(a for a in hot.attributes if a.id == 194)
+    assert t194.raw_value & 0xFF == 72 and t194.raw_string == "72 (Min/Max 4/72)"

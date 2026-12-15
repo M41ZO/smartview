@@ -70,6 +70,17 @@ def sata_no_smart(src: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def sata_hot(src: dict[str, Any]) -> dict[str, Any]:
+    """Disque sain mais trop chaud (72 °C) : température seule, état de santé inchangé."""
+    data = copy.deepcopy(src)
+    data["temperature"] = {"current": 72}
+    row = attribute(data, 194)
+    # Brut 194 sur ce SSD : octets 0, 1, 2 = actuel, min, max (27, 4, 69 dans la sortie réelle).
+    row.update(value=72, worst=72)
+    row["raw"] = {"value": 72 | (4 << 8) | (72 << 16), "string": "72 (Min/Max 4/72)"}
+    return data
+
+
 def usb_bridge_unknown(src: dict[str, Any]) -> dict[str, Any]:
     """Bridge USB non reconnu : même forme que l'échec de détection réel."""
     data = copy.deepcopy(src)
@@ -86,6 +97,7 @@ CASES: dict[str, tuple[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
     "sata_failing.json": ("sata.json", sata_failing),
     "sata_reallocated.json": ("sata.json", sata_reallocated),
     "sata_no_smart.json": ("sata.json", sata_no_smart),
+    "sata_hot.json": ("sata.json", sata_hot),
     "error_usb_bridge_unknown.json": ("error_unknown_device_type.json", usb_bridge_unknown),
 }
 
