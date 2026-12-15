@@ -14,7 +14,6 @@ from PySide6.QtCore import (
     QtMsgType,
     qInstallMessageHandler,
 )
-from PySide6.QtTest import QAbstractItemModelTester
 
 from smartview.core.health import assess
 from smartview.core.models import (
@@ -43,6 +42,9 @@ from smartview.ui.widgets import STATUS_STYLES
 from .conftest import fixture_text
 
 pytestmark = pytest.mark.usefixtures("qapp")
+
+# QtTest n'est pas toujours installé (paquet Debian python3-pyside6.qttest à part).
+QAbstractItemModelTester = pytest.importorskip("PySide6.QtTest").QAbstractItemModelTester
 
 DISPLAY = Qt.ItemDataRole.DisplayRole
 
