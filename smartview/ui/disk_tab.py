@@ -121,6 +121,7 @@ class DiskSelector(QScrollArea):
 
     def _on_toggled(self, button: DiskButton, checked: bool) -> None:
         if checked:
+            self.ensureWidgetVisible(button)  # rangée trop large : défiler jusqu'au disque
             self.currentChanged.emit(button.path)
 
 

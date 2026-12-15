@@ -255,3 +255,18 @@ def test_hot_demo_disk_colors_temperature_not_health(make_window) -> None:  # ty
     assert normal.temperature.level is TemperatureLevel.NORMAL
     # Boutons de disques inchangés : la pastille reste celle de la santé.
     assert window.selector.button("/dev/sdg").text().startswith("Bon")
+
+
+def test_selected_disk_is_scrolled_into_view(make_window) -> None:  # type: ignore[no-untyped-def]
+    window = make_window(DemoRunner(delay_ms=1), smartctl="smartctl", demo=True)
+    window.resize(500, 600)
+    refresh_and_wait(window)
+    process_events(50)
+    bar = window.selector.horizontalScrollBar()
+    assert bar.maximum() > 0 and bar.value() == 0  # rangée trop large, au début
+    window.selector.select("/dev/sdg")
+    process_events(50)
+    button = window.selector.button("/dev/sdg")
+    left = button.mapTo(window.selector.viewport(), button.rect().topLeft()).x()
+    assert bar.value() > 0
+    assert 0 <= left and left + button.width() <= window.selector.viewport().width()
