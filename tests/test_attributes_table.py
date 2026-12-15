@@ -327,3 +327,32 @@ def test_sort_by_name_uses_french_labels() -> None:
              for r in range(table.proxy_model.rowCount())]
     assert names == sorted(names, key=str.casefold)
     assert "Secteurs réalloués" in names and "Reallocated_Sector_Ct" not in names
+
+
+def test_highlighted_row_background_is_painted() -> None:
+    # Régression : une règle de feuille de style sur ::item masquait le fond.
+    from smartview.ui.theme import LIGHT
+
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+    # Le tableau est transparent : dans l'application, le panneau fournit le fond.
+    container = QWidget()
+    container.setAutoFillBackground(True)
+    table = AttributesTable()
+    QVBoxLayout(container).addWidget(table)
+    fill(table, "sata_reallocated.json")
+    container.resize(700, 400)
+    container.show()
+    proxy = table.proxy_model
+    row5 = next(r for r in range(proxy.rowCount()) if proxy.index(r, COL_ID).data(DISPLAY) == "5")
+    image = container.grab().toImage()
+
+    def pixel(row: int):  # type: ignore[no-untyped-def]
+        rect = table.visualRect(proxy.index(row, COL_NAME))
+        point = table.viewport().mapTo(container, rect.center())
+        point.setX(table.viewport().mapTo(container, rect.topRight()).x() - 10)  # zone vide
+        return image.pixelColor(point)
+
+    tinted, plain = pixel(row5), pixel(0 if row5 else 1)
+    assert plain.name() == LIGHT.background
+    assert tinted.blue() < plain.blue() - 20  # teinte jaune visible

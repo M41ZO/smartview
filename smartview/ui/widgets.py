@@ -1,9 +1,9 @@
-"""Petits widgets réutilisables : indicateur d'état coloré et affichage de la température.
+"""Petits widgets réutilisables : cartes d'état et de température, bandeaux.
 
-Les couleurs d'état sont fixes (elles portent un sens) et chaque fond est
-associé à une couleur de texte assurant un contraste suffisant, en thème
-clair comme en thème sombre. Le reste suit la palette du système (Breeze,
-Adwaita…).
+Style néomorphique (theme.py) : cartes neutres en relief, état et
+température signalés par une pastille et un texte de couleur. Les couleurs
+de texte dépendent du thème (contraste vérifié) ; les pastilles et les
+fonds de lignes surlignées utilisent STATUS_STYLES.
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPixmap
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from smartview.core.models import (
     HealthAssessment,
@@ -23,6 +23,8 @@ from smartview.core.models import (
     TemperatureLevel,
 )
 from smartview.core.temperature import temperature_ranges
+
+from .theme import NeuSurface, current, notifier
 
 NO_VALUE = "—"
 
@@ -128,22 +130,57 @@ def status_icon(status: HealthStatus, size: int = 14) -> QIcon:
 
 
 # --------------------------------------------------------------------------
-# Widgets
+# Widgets (style néomorphique : voir theme.py)
 # --------------------------------------------------------------------------
 
-class _Tile(QFrame):
-    """Bloc « titre / grande valeur / détail », base des deux indicateurs."""
+class StatusDot(QWidget):
+    """Pastille de couleur (état, niveau de température, type de message)."""
+
+    def __init__(self, size: int = 12, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(size, size)
+        self._color = QColor(STATUS_STYLES[HealthStatus.UNKNOWN].background)
+
+    @property
+    def color(self) -> str:
+        return self._color.name()
+
+    def set_color(self, color: str) -> None:
+        self._color = QColor(color)
+        self.update()
+
+    def paintEvent(self, _event: object) -> None:  # noqa: N802 (API Qt)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self._color)
+        painter.drawEllipse(self.rect().adjusted(1, 1, -1, -1))
+        painter.end()
+
+
+def muted(label: QLabel) -> QLabel:
+    """Texte secondaire : suit la palette (rôle PlaceholderText), sans feuille de style."""
+    label.setForegroundRole(QPalette.ColorRole.PlaceholderText)
+    return label
+
+
+class _Tile(NeuSurface):
+    """Carte en relief « titre / pastille + grande valeur / détail »."""
 
     def __init__(self, title: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setFrameShape(QFrame.Shape.StyledPanel)
+        super().__init__(parent=parent)
         self.setMinimumWidth(170)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
 
-        self.title_label = QLabel(title)
+        self.title_label = muted(QLabel(title.upper()))
+        small = QFont(self.title_label.font())
+        small.setPointSizeF(small.pointSizeF() * 0.85)
+        small.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
+        self.title_label.setFont(small)
+        self.dot = StatusDot(14)
         self.value_label = QLabel(NO_VALUE)
         self.detail_label = QLabel()
-        for label in (self.title_label, self.value_label, self.detail_label):
+        for label in (self.title_label, self.detail_label):
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.detail_label.setWordWrap(True)
         self.detail_label.hide()
@@ -153,25 +190,50 @@ class _Tile(QFrame):
         big.setBold(True)
         self.value_label.setFont(big)
 
+        value_row = QHBoxLayout()
+        value_row.setSpacing(10)
+        value_row.addStretch(1)
+        value_row.addWidget(self.dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        value_row.addWidget(self.value_label)
+        value_row.addStretch(1)
+
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
         layout.addWidget(self.title_label)
         # Les stretchs gardent la valeur centrée, que le détail soit visible ou non.
         layout.addStretch(1)
-        layout.addWidget(self.value_label)
+        layout.addLayout(value_row)
         layout.addWidget(self.detail_label)
         layout.addStretch(1)
+        notifier().changed.connect(self._restyle)
+
+    def _set_value_color(self, color: str | None) -> None:
+        """Couleur du texte de la valeur ; None : couleur secondaire du thème."""
+        # Piège Qt : « color » dans une feuille de style règle aussi le rôle
+        # PlaceholderText, mais à 50 % de transparence. Le texte coloré doit donc
+        # reprendre le rôle normal (WindowText), sinon il paraît délavé.
+        self.value_label.setStyleSheet(f"color: {color};" if color else "")
+        if color is None:
+            muted(self.value_label)
+        else:
+            self.value_label.setForegroundRole(QPalette.ColorRole.WindowText)
+
+    def value_color(self) -> str | None:
+        sheet = self.value_label.styleSheet()
+        return sheet.removeprefix("color: ").removesuffix(";") if sheet else None
+
+    def _restyle(self) -> None:
+        raise NotImplementedError
 
 
 class HealthIndicator(_Tile):
-    """Grand bloc coloré : Bon / Attention / Mauvais / Inconnu, avec les raisons."""
+    """Carte d'état : pastille + Bon / Attention / Mauvais / Inconnu, et les raisons."""
 
     MAX_VISIBLE_REASONS = 3
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("État de santé", parent)
-        self.setObjectName("healthIndicator")
         self._status = HealthStatus.UNKNOWN
+        self._has_data = False
         self.set_assessment(None)
 
     @property
@@ -184,6 +246,7 @@ class HealthIndicator(_Tile):
         reasons = assessment.reasons if assessment else ()
         style = STATUS_STYLES[status]
         self._status = status
+        self._has_data = assessment is not None
 
         self.value_label.setText(style.label if assessment else NO_VALUE)
         shown = list(reasons[: self.MAX_VISIBLE_REASONS])
@@ -193,40 +256,38 @@ class HealthIndicator(_Tile):
         self.detail_label.setVisible(bool(shown))
         self.setToolTip("\n".join(reasons))
         self.setAccessibleName(f"État de santé : {style.label}")
+        self._restyle()
 
-        # Le sélecteur par objectName évite que le style ne fuie vers d'autres widgets.
-        self.setStyleSheet(
-            f"#healthIndicator {{ background-color: {style.background};"
-            f" border-radius: 6px; border: none; }}"
-            f"#healthIndicator QLabel {{ color: {style.foreground}; background: transparent; }}"
-        )
+    def _restyle(self) -> None:
+        self.dot.setVisible(self._has_data)
+        self.dot.set_color(STATUS_STYLES[self._status].background)
+        self._set_value_color(current().status_text[self._status] if self._has_data else None)
 
 
-class MessageBar(QFrame):
-    """Bandeau d'information ou d'erreur, masqué quand il n'y a rien à dire.
-
-    Fond : couleur d'état semi-transparente sur le fond du thème ; le texte
-    garde la couleur du thème (lisible en clair comme en sombre).
-    """
+class MessageBar(NeuSurface):
+    """Bandeau en creux, avec une pastille de couleur ; masqué s'il n'y a rien à dire."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("messageBar")
+        super().__init__(inset=True, radius=14, padding=(14, 8), parent=parent)
+        self.dot = StatusDot(10)
         self.label = QLabel()
         self.label.setWordWrap(True)
         self.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 6, 10, 6)
-        layout.addWidget(self.label)
+        layout = QHBoxLayout(self)
+        layout.setSpacing(10)
+        layout.addWidget(self.dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(self.label, 1)
+        self._status = HealthStatus.UNKNOWN
         self.hide()
+
+    @property
+    def status(self) -> HealthStatus:
+        return self._status
 
     def show_message(self, text: str, status: HealthStatus = HealthStatus.CAUTION,
                      details: str = "") -> None:
-        color = QColor(STATUS_STYLES[status].background)
-        self.setStyleSheet(
-            f"#messageBar {{ background-color: rgba({color.red()}, {color.green()},"
-            f" {color.blue()}, 70); border: 1px solid {color.name()}; border-radius: 4px; }}"
-            f"#messageBar QLabel {{ background: transparent; }}")
+        self._status = status
+        self.dot.set_color(STATUS_STYLES[status].background)
         self.label.setText(text)
         self.setToolTip(details)
         self.show()
@@ -246,11 +307,11 @@ TEMPERATURE_LABELS: dict[TemperatureLevel, str] = {
     TemperatureLevel.HOT: "Trop chaude",
 }
 
-# Couleurs reprises des états de santé ; « normale » garde le fond du thème
-# (un fond bleu se confondrait avec l'état « Bon »).
-TEMPERATURE_STYLES: dict[TemperatureLevel, StatusStyle] = {
-    TemperatureLevel.WARM: STATUS_STYLES[HealthStatus.CAUTION],
-    TemperatureLevel.HOT: STATUS_STYLES[HealthStatus.BAD],
+# Pastilles : vert (normale), jaune (chaude), rouge (trop chaude).
+TEMPERATURE_DOTS: dict[TemperatureLevel, str] = {
+    TemperatureLevel.NORMAL: "#2fb380",
+    TemperatureLevel.WARM: STATUS_STYLES[HealthStatus.CAUTION].background,
+    TemperatureLevel.HOT: STATUS_STYLES[HealthStatus.BAD].background,
 }
 
 
@@ -264,11 +325,10 @@ def temperature_tooltip(assessment: TemperatureAssessment) -> str:
 
 
 class TemperatureDisplay(_Tile):
-    """Température actuelle en grand ; fond jaune (chaude) ou rouge (trop chaude)."""
+    """Carte de température : valeur et niveau en vert, jaune ou rouge."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("Température", parent)
-        self.setObjectName("temperatureDisplay")
         self._level = TemperatureLevel.UNKNOWN
         self.set_assessment(None)
 
@@ -284,18 +344,17 @@ class TemperatureDisplay(_Tile):
         self.value_label.setText(text)
 
         label = TEMPERATURE_LABELS.get(level, "")
-        shown = level in TEMPERATURE_STYLES  # le niveau n'est écrit que s'il alerte
-        self.detail_label.setText(label if shown else "")
-        self.detail_label.setVisible(shown)
+        self.detail_label.setText(label)
+        self.detail_label.setVisible(bool(label))
         self.setToolTip(temperature_tooltip(assessment) if assessment else "")
         self.setAccessibleName(f"Température : {text}" + (f", {label.lower()}" if label else ""))
+        self._restyle()
 
-        style = TEMPERATURE_STYLES.get(level)
-        if style is None:
-            self.setStyleSheet("")  # fond neutre du thème
-        else:
-            self.setStyleSheet(
-                f"#temperatureDisplay {{ background-color: {style.background};"
-                f" border-radius: 6px; border: none; }}"
-                f"#temperatureDisplay QLabel {{ color: {style.foreground};"
-                f" background: transparent; }}")
+    def _restyle(self) -> None:
+        known = self._level in TEMPERATURE_DOTS
+        self.dot.setVisible(known)
+        if known:
+            self.dot.set_color(TEMPERATURE_DOTS[self._level])
+        color = current().temperature_text[self._level] if known else None
+        self._set_value_color(color)
+        self.detail_label.setStyleSheet(f"color: {color};" if color else "")

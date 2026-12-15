@@ -12,7 +12,9 @@ from smartview.core.models import (
     TemperatureLevel,
 )
 from smartview.core.temperature import assess_temperature
+from smartview.ui.theme import LIGHT
 from smartview.ui.widgets import (
+    TEMPERATURE_DOTS,
     NO_VALUE,
     STATUS_STYLES,
     HealthIndicator,
@@ -65,13 +67,17 @@ def test_health_indicator_without_data() -> None:
     assert widget.value_label.text() == NO_VALUE
     assert widget.detail_label.isHidden()
     assert widget.status is HealthStatus.UNKNOWN
+    assert widget.dot.isHidden() and widget.value_color() is None  # couleur secondaire
 
 
 def test_health_indicator_good() -> None:
     widget = HealthIndicator()
     widget.set_assessment(HealthAssessment(HealthStatus.GOOD))
     assert widget.value_label.text() == "Bon"
-    assert STATUS_STYLES[HealthStatus.GOOD].background in widget.styleSheet()
+    # Carte neutre : pastille de la couleur d'état, texte coloré lisible.
+    assert widget.styleSheet() == ""
+    assert widget.dot.color == STATUS_STYLES[HealthStatus.GOOD].background
+    assert widget.value_color() == LIGHT.status_text[HealthStatus.GOOD]
     assert widget.detail_label.isHidden()
     assert widget.toolTip() == ""
 
@@ -82,7 +88,8 @@ def test_health_indicator_shows_reasons() -> None:
     assert widget.value_label.text() == "Attention"
     assert widget.detail_label.text() == "Secteurs réalloués : 8"
     assert not widget.detail_label.isHidden()
-    assert STATUS_STYLES[HealthStatus.CAUTION].background in widget.styleSheet()
+    assert widget.dot.color == STATUS_STYLES[HealthStatus.CAUTION].background
+    assert widget.value_color() == LIGHT.status_text[HealthStatus.CAUTION]
 
 
 def test_health_indicator_truncates_long_reason_lists() -> None:
@@ -100,7 +107,7 @@ def test_health_indicator_can_go_back_to_good() -> None:
     widget.set_assessment(HealthAssessment(HealthStatus.GOOD))
     assert widget.value_label.text() == "Bon"
     assert widget.detail_label.isHidden()
-    assert STATUS_STYLES[HealthStatus.BAD].background not in widget.styleSheet()
+    assert widget.value_color() == LIGHT.status_text[HealthStatus.GOOD]
 
 
 # --- Température et pastille ------------------------------------------------------
@@ -114,16 +121,18 @@ def test_temperature_display_without_data() -> None:
     widget = TemperatureDisplay()
     assert widget.value_label.text() == NO_VALUE
     assert widget.level is TemperatureLevel.UNKNOWN
-    assert widget.styleSheet() == "" and widget.toolTip() == ""
+    assert widget.toolTip() == "" and widget.value_color() is None
+    assert widget.dot.isHidden() and widget.detail_label.isHidden()
 
 
-def test_temperature_normal_keeps_theme_background() -> None:
+def test_temperature_normal_is_green() -> None:
     widget = TemperatureDisplay()
     widget.set_assessment(temp(DriveKind.SSD, 27))
     assert widget.value_label.text() == format_temperature(27)
     assert widget.level is TemperatureLevel.NORMAL
-    assert widget.styleSheet() == ""
-    assert widget.detail_label.isHidden()
+    assert widget.value_color() == LIGHT.temperature_text[TemperatureLevel.NORMAL]
+    assert widget.detail_label.text() == "Normale" and not widget.detail_label.isHidden()
+    assert widget.dot.color == TEMPERATURE_DOTS[TemperatureLevel.NORMAL]
     assert widget.accessibleName() == f"Température : {format_temperature(27)}, normale"
 
 
@@ -140,15 +149,46 @@ def test_temperature_alert_colors_and_label(kind: DriveKind, celsius: int,
     widget.set_assessment(temp(kind, celsius))
     assert widget.level is level
     assert widget.detail_label.text() == label and not widget.detail_label.isHidden()
-    assert STATUS_STYLES[status].background in widget.styleSheet()
+    assert widget.dot.color == STATUS_STYLES[status].background
+    assert widget.value_color() == LIGHT.temperature_text[level]
     assert widget.accessibleName().endswith(label.lower())
 
 
-def test_temperature_back_to_normal_clears_color() -> None:
+def test_temperature_back_to_normal_turns_green() -> None:
     widget = TemperatureDisplay()
     widget.set_assessment(temp(DriveKind.SSD, 72))
     widget.set_assessment(temp(DriveKind.SSD, 40))
-    assert widget.styleSheet() == "" and widget.detail_label.isHidden()
+    assert widget.value_color() == LIGHT.temperature_text[TemperatureLevel.NORMAL]
+    assert widget.detail_label.text() == "Normale"
+
+
+def test_colors_follow_theme_change(qapp) -> None:  # type: ignore[no-untyped-def]
+    from smartview.ui import theme
+
+    health, temperature = HealthIndicator(), TemperatureDisplay()
+    health.set_assessment(HealthAssessment(HealthStatus.BAD, ("x",)))
+    temperature.set_assessment(temp(DriveKind.SSD, 65))
+    try:
+        theme.apply(qapp, theme.DARK)
+        assert health.value_color() == theme.DARK.status_text[HealthStatus.BAD]
+        assert temperature.value_color() == theme.DARK.temperature_text[TemperatureLevel.WARM]
+    finally:
+        theme.apply(qapp, theme.LIGHT)
+    assert health.value_color() == LIGHT.status_text[HealthStatus.BAD]
+
+
+def test_message_bar_uses_status_dot() -> None:
+    from smartview.core.models import SmartError, SmartErrorKind
+    from smartview.ui.widgets import MessageBar
+
+    bar = MessageBar()
+    assert bar.isHidden()
+    bar.show_error(SmartError(SmartErrorKind.TIMEOUT, "détail"))
+    assert not bar.isHidden() and bar.inset
+    assert bar.dot.color == STATUS_STYLES[HealthStatus.BAD].background
+    assert bar.toolTip() == "détail"
+    bar.clear()
+    assert bar.isHidden()
 
 
 def test_temperature_tooltip_lists_readable_ranges() -> None:
@@ -175,3 +215,27 @@ def test_sentence_keeps_command_names_lowercase() -> None:
     assert sentence("secteurs réalloués : 8") == "Secteurs réalloués : 8"
     assert sentence("smartctl signale un disque en échec") == "smartctl signale un disque en échec"
     assert sentence("") == ""
+
+
+def _closest_distance(image, target: str) -> float:  # type: ignore[no-untyped-def]
+    from PySide6.QtGui import QColor
+
+    t = QColor(target)
+    best = 1e9
+    for x in range(image.width()):
+        for y in range(image.height()):
+            c = image.pixelColor(x, y)
+            best = min(best, ((c.red() - t.red()) ** 2 + (c.green() - t.green()) ** 2
+                              + (c.blue() - t.blue()) ** 2) ** 0.5)
+    return best
+
+
+def test_colored_value_is_drawn_in_full_color_not_faded() -> None:
+    # Régression : le texte coloré était dessiné à 50 % (rôle PlaceholderText).
+    widget = HealthIndicator()
+    widget.set_assessment(None)  # passe d'abord par la couleur secondaire
+    widget.set_assessment(HealthAssessment(HealthStatus.GOOD))
+    widget.resize(260, 160)
+    widget.show()
+    image = widget.value_label.grab().toImage()
+    assert _closest_distance(image, LIGHT.status_text[HealthStatus.GOOD]) < 25

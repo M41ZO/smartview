@@ -24,12 +24,21 @@ from PySide6.QtCore import (
     QSortFilterProxyModel,
     Qt,
 )
-from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableView, QWidget
+from PySide6.QtGui import QBrush, QColor, QPainter
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QFrame,
+    QHeaderView,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QTableView,
+    QWidget,
+)
 
 from smartview.core.attributes import attribute_label
 from smartview.core.models import AttributeIssue, HealthStatus, SmartAttribute
 
+from .theme import current, separator_color
 from .widgets import STATUS_STYLES, format_count, sentence, status_icon
 
 COLUMNS = ("ID", "Attribut", "Actuelle", "Pire", "Seuil", "Valeur brute")
@@ -188,6 +197,22 @@ class AttributesModel(QAbstractTableModel):
         self.set_attributes(())
 
 
+class _RowSeparatorDelegate(QStyledItemDelegate):
+    """Trait fin sous chaque ligne.
+
+    Dessiné ici plutôt qu'en feuille de style : une règle QTableView::item
+    empêcherait l'affichage du fond des lignes surlignées (BackgroundRole).
+    """
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: Index) -> None:
+        super().paint(painter, option, index)
+        painter.save()
+        painter.setPen(separator_color(current()))
+        rect = option.rect  # type: ignore[attr-defined]
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+        painter.restore()
+
+
 class AttributesTable(QTableView):
     """Vue triable du tableau d'attributs (tri par ID croissant au départ)."""
 
@@ -204,9 +229,13 @@ class AttributesTable(QTableView):
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.setAlternatingRowColors(True)
+        self.setAlternatingRowColors(False)
+        self.setShowGrid(False)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setItemDelegate(_RowSeparatorDelegate(self))
         self.setWordWrap(False)
         self.verticalHeader().hide()
+        self.verticalHeader().setDefaultSectionSize(self.fontMetrics().height() + 14)
 
         header = self.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)

@@ -117,8 +117,6 @@ def palette_for(theme: Theme) -> QPalette:
 
 def stylesheet_for(theme: Theme) -> str:
     """Feuille de style globale : infobulles, listes, barres de défilement, en-têtes."""
-    lo = QColor(theme.dark_shadow)
-    separator = f"rgba({lo.red()}, {lo.green()}, {lo.blue()}, 110)"
     return f"""
 QToolTip {{ background: {theme.background}; color: {theme.text};
             border: 1px solid {theme.dark_shadow}; border-radius: 6px; padding: 6px; }}
@@ -138,9 +136,15 @@ QHeaderView::section {{ background: transparent; color: {theme.muted}; border: n
     padding: 6px 6px; font-weight: bold; }}
 QTableView {{ background: transparent; border: none; color: {theme.text};
     selection-background-color: {theme.accent}; selection-color: #ffffff; }}
-QTableView::item {{ border-bottom: 1px solid {separator}; padding: 0 4px; }}
 QStatusBar {{ color: {theme.muted}; }}
 """
+
+
+def separator_color(theme: Theme) -> QColor:
+    """Trait entre les lignes du tableau (ombre sombre, semi-transparente)."""
+    color = QColor(theme.dark_shadow)
+    color.setAlpha(110)
+    return color
 
 
 def apply(app: QApplication, theme: Theme) -> None:

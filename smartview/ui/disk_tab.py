@@ -38,11 +38,13 @@ from .widgets import (
     format_capacity,
     format_count,
     format_temperature,
+    muted,
     status_icon,
 )
+from .theme import NeuSurface
 
 
-TILE_WIDTH = 240
+TILE_WIDTH = 260  # face de 240 px + marges des ombres
 
 
 class DiskButton(QToolButton):
@@ -147,17 +149,22 @@ class DiskPage(QWidget):
         self.temperature = TemperatureDisplay()
         self.table = AttributesTable()
 
+        # Carte « identité » en relief : libellés en couleur secondaire.
         self.values: dict[str, QLabel] = {}
-        form = QFormLayout()
+        self.info_card = NeuSurface(padding=(20, 14))
+        form = QFormLayout(self.info_card)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
-        for key, label in self.FIELDS:
-            value = QLabel(NO_VALUE)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(7)
+        for key, label in (("path", "Périphérique"), *self.FIELDS):
+            value = QLabel(path if key == "path" else NO_VALUE)
             value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.values[key] = value
-            form.addRow(f"{label} :", value)
-        self.values["path"] = QLabel(path)
-        form.insertRow(0, "Périphérique :", self.values["path"])
+            form.addRow(muted(QLabel(label)), value)
+
+        # Tableau des attributs dans un panneau en creux.
+        self.table_well = NeuSurface(inset=True, padding=(10, 8))
+        QVBoxLayout(self.table_well).addWidget(self.table)
 
         # Largeur fixe : la colonne ne bouge pas selon la longueur des raisons.
         for tile in (self.health, self.temperature):
@@ -168,14 +175,16 @@ class DiskPage(QWidget):
         tiles.addStretch(1)
 
         top = QHBoxLayout()
+        top.setSpacing(4)
         top.addLayout(tiles)
-        top.addSpacing(16)
-        top.addLayout(form, 1)
+        top.addWidget(self.info_card, 1)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
         layout.addWidget(self.message)
         layout.addLayout(top)
-        layout.addWidget(self.table, 1)
+        layout.addWidget(self.table_well, 1)
 
     def set_report(self, report: SmartReport, assessment: HealthAssessment) -> None:
         self.health.set_assessment(assessment)
