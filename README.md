@@ -1,4 +1,9 @@
-# SmartView
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="data/smartview-title-on-dark.png">
+    <img alt="SmartView" src="data/smartview-title-on-light.png" width="420">
+  </picture>
+</h1>
 
 Affichage de l'état SMART des disques sous Linux (KDE, GNOME), dans l'esprit
 de CrystalDiskInfo. SmartView s'appuie sur `smartctl --json` (smartmontools)
@@ -24,7 +29,8 @@ et Qt 6 (PySide6).
 - Style néomorphique (surfaces en relief ou en creux), en thème clair ou
   sombre selon le réglage du système, y compris s'il change pendant
   l'exécution.
-- Titre « SmartView » en haut à droite.
+- Titre « SmartView » en haut à droite, dans la police UnifrakturMaguntia,
+  livrée avec l'application (voir [Crédits](#crédits)).
 
 ## Installation (Debian / Ubuntu)
 
@@ -298,3 +304,10 @@ python -I tools/derive_fixtures.py
   (aucune fixture NVMe réelle).
 - RAID matériel (`megaraid`, `cciss`…) non pris en charge.
 - Linux uniquement.
+
+## Crédits
+
+- Police du titre : **UnifrakturMaguntia**, © 2010 j. 'mach' wust et
+  © 2009 Peter Wiegel, sous licence SIL Open Font License 1.1
+  (`smartview/fonts/OFL.txt`). Les images `data/smartview-title-*.png` en
+  sont tirées ; pour les régénérer : `python -I tools/render_title.py`.

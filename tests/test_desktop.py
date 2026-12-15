@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import configparser
+import os
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -84,3 +86,29 @@ def test_readme_temperature_ranges_match_core() -> None:
     for thresholds in (HDD_THRESHOLDS, SSD_THRESHOLDS):
         for level, text in temperature_ranges(thresholds).items():
             assert f"- {labels[level]} : {text}" in README
+
+
+def test_title_images_are_transparent_and_used_in_readme(qapp, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    from PySide6.QtGui import QImage
+
+    names = ("smartview-title-on-light.png", "smartview-title-on-dark.png")
+    for name in names:
+        image = QImage(str(ROOT / "data" / name))
+        assert not image.isNull() and image.hasAlphaChannel()
+        assert image.pixelColor(0, 0).alpha() == 0  # fond transparent
+        assert f"data/{name}" in README
+    # Le script versionné les régénère.
+    result = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "render_title.py"),
+                             str(tmp_path)], capture_output=True, text=True, timeout=120,
+                            env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+    assert result.returncode == 0, result.stderr
+    for name in names:
+        regenerated = QImage(str(tmp_path / name))
+        original = QImage(str(ROOT / "data" / name))
+        assert regenerated.size() == original.size()
+
+
+def test_readme_credits_the_title_font() -> None:
+    assert "UnifrakturMaguntia" in README
+    assert "SIL Open Font License" in README
+    assert "smartview/fonts/OFL.txt" in README
