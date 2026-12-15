@@ -268,3 +268,40 @@ def test_disabled_button_has_no_hover_effect() -> None:
     _send_enter(button)
     process_events(theme.HOVER_DURATION_MS + 150)
     assert render(button) == resting
+
+
+# --- Rotation de la flèche de Rafraîchir -----------------------------------------------------
+
+def _refresh_button():  # type: ignore[no-untyped-def]
+    from smartview.ui.widgets import RefreshButton
+
+    button = RefreshButton()
+    button.setText("Rafraîchir")
+    return button
+
+
+def test_refresh_arrow_spins_once_on_hover() -> None:
+    from .qt_helpers import process_events
+
+    button = _refresh_button()
+    resting = render(button)
+    assert button.arrow_angle == 0.0
+    _send_enter(button)
+    process_events(button.SPIN_DURATION_MS // 3)
+    mid_angle = button.arrow_angle
+    assert 0 < mid_angle < 360  # en cours de rotation
+    assert render(button) != resting  # la flèche n'est plus au même endroit
+    process_events(button.SPIN_DURATION_MS)
+    assert button.arrow_angle == 0.0  # un seul tour, puis repos
+    assert render(button) == render(button)  # image stable au repos
+
+
+def test_refresh_arrow_does_not_spin_when_disabled() -> None:
+    from .qt_helpers import process_events
+
+    button = _refresh_button()
+    button.setEnabled(False)
+    _send_enter(button)
+    process_events(button.SPIN_DURATION_MS // 3)
+    assert button.arrow_angle == 0.0
+

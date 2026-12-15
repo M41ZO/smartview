@@ -11,7 +11,16 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import (
+    QEasingCurve,
+    QEvent,
+    QPointF,
+    QRectF,
+    QSize,
+    Qt,
+    QVariantAnimation,
+    Signal,
+)
 from PySide6.QtGui import (
     QColor,
     QEnterEvent,
@@ -612,6 +621,30 @@ class RefreshButton(NeuButton):
     """
 
     ICON = 16
+    SPIN_DURATION_MS = 600
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        # Un tour complet de la flèche à l'arrivée du curseur (sens de la pointe).
+        self._spin = QVariantAnimation(self)
+        self._spin.setDuration(self.SPIN_DURATION_MS)
+        self._spin.setStartValue(0.0)
+        self._spin.setEndValue(360.0)
+        self._spin.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._spin.valueChanged.connect(self.update)
+        self._spin.finished.connect(self.update)
+
+    @property
+    def arrow_angle(self) -> float:
+        """Angle courant de la flèche (0 au repos), en degrés."""
+        if self._spin.state() != QVariantAnimation.State.Running:
+            return 0.0
+        return float(self._spin.currentValue())
+
+    def enterEvent(self, event: QEnterEvent) -> None:  # noqa: N802 (API Qt)
+        super().enterEvent(event)
+        if self.isEnabled() and self._spin.state() != QVariantAnimation.State.Running:
+            self._spin.start()
 
     def content_size(self) -> QSize:
         metrics = self.fontMetrics()
@@ -623,6 +656,13 @@ class RefreshButton(NeuButton):
         x = face.center().x() - content.width() / 2
         box = QRectF(x, face.center().y() - self.ICON / 2, self.ICON, self.ICON)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Rotation autour du centre de l'icône, dans le sens de la pointe
+        # (sens trigonométrique, soit un angle négatif pour QPainter).
+        painter.save()
+        painter.translate(box.center())
+        painter.rotate(-self.arrow_angle)
+        painter.translate(-box.center())
 
         # Arc de 290°, puis pointe de flèche à son extrémité.
         ring = box.adjusted(2, 2, -2, -2)
@@ -643,6 +683,7 @@ class RefreshButton(NeuButton):
         head.closeSubpath()
         painter.setPen(Qt.PenStyle.NoPen)
         painter.fillPath(head, color)
+        painter.restore()
 
         painter.setPen(color)
         text_x = box.right() + 8
