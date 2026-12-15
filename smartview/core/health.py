@@ -75,7 +75,7 @@ def assess(report: SmartReport) -> HealthAssessment:
         label = f"{attr.id} ({attr.name})"
         if (attr.prefailure and attr.value is not None and attr.threshold
                 and attr.value <= attr.threshold):
-            found.add(BAD, f"attribut pre-fail {label} au seuil : {attr.value} ≤ {attr.threshold}",
+            found.add(BAD, f"attribut pre-fail {label} au seuil : {attr.value}\u00a0≤\u00a0{attr.threshold}",
                       attr.id)
         elif attr.when_failed == "past":
             found.add(CAUTION, f"attribut {label} sous son seuil par le passé", attr.id)
