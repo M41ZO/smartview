@@ -446,3 +446,17 @@ def test_combo_rows_are_taller_and_mark_the_current_value() -> None:
 
     assert accent_pixels(draw(1)) >= 8   # coche sur la valeur courante
     assert accent_pixels(draw(0)) == 0   # pas de coche ailleurs
+
+
+def test_combo_popup_has_truly_rounded_corners() -> None:
+    # Régression : un fond carré restait visible derrière les coins arrondis.
+    combo = _combo()
+    render(combo)
+    combo.showPopup()
+    popup = combo.view().window()
+    image = popup.grab().toImage()
+    combo.hidePopup()
+    w, h = image.width(), image.height()
+    for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+        assert image.pixelColor(x, y).alpha() == 0, (x, y)  # coins transparents
+    assert image.pixelColor(w // 2, h // 2).alpha() == 255  # fond plein au centre

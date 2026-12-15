@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import (
     QEasingCurve,
     QEvent,
+    QObject,
     QPointF,
     QRectF,
     QSize,
@@ -825,15 +826,38 @@ class NeuComboBox(QComboBox):
         self.setView(view)
         self.setItemDelegate(_ComboItemDelegate(self))
         view.setMouseTracking(True)
+        view.viewport().setAutoFillBackground(False)
+        # Fenêtre de la liste : sans cadre et transparente ; on y peint nous-mêmes
+        # un fond arrondi (le style peindrait sinon un panneau carré derrière).
+        self._popup = view.parentWidget()
+        self._popup.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        self._popup.setWindowFlag(Qt.WindowType.NoDropShadowWindowHint, True)
+        self._popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self._popup.setAutoFillBackground(False)
+        self._popup.installEventFilter(self)
         notifier().changed.connect(self._restyle)
         self._restyle()
 
+    POPUP_RADIUS = 10
+
     def _restyle(self) -> None:
-        theme = current()
         self.view().setStyleSheet(
-            f"QListView {{ background: {theme.background}; border: 1px solid {theme.dark_shadow};"
-            f" border-radius: 10px; padding: 5px; outline: 0; }}")
+            "QListView { background: transparent; border: none; padding: 5px; outline: 0; }")
+        self._popup.update()
         self.update()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (API Qt)
+        if watched is self._popup and event.type() == QEvent.Type.Paint:
+            theme = current()
+            painter = QPainter(self._popup)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            rect = QRectF(self._popup.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+            painter.setPen(QPen(QColor(theme.dark_shadow), 1))
+            painter.setBrush(QColor(theme.background))
+            painter.drawRoundedRect(rect, self.POPUP_RADIUS, self.POPUP_RADIUS)
+            painter.end()
+            return True  # pas de panneau carré du style
+        return super().eventFilter(watched, event)
 
     # --- états -----------------------------------------------------------------------
 
