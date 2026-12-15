@@ -1,0 +1,15 @@
+// SmartView : règle polkit OPTIONNELLE (installée par « smartview-polkit.sh install --group »).
+//
+// Les membres du groupe « smartview » peuvent lire l'état SMART des disques
+// SANS mot de passe, uniquement depuis une session locale active. La règle ne
+// concerne que l'action org.smartview.read-smart, c'est-à-dire
+// smartview-helper (lecture seule : « scan » et « report » uniquement).
+// Toute autre demande suit les règles habituelles.
+
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.smartview.read-smart" &&
+            subject.local && subject.active &&
+            subject.isInGroup("smartview")) {
+        return polkit.Result.YES;
+    }
+});
