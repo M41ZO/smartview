@@ -166,3 +166,26 @@ class HealthAssessment:
     reasons: tuple[str, ...] = ()
     # Attributs en cause, par identifiant (ID ATA, ou ID NVMe de NVME_FIELDS).
     attribute_issues: dict[int, AttributeIssue] = field(default_factory=dict, hash=False)
+
+
+class TemperatureLevel(Enum):
+    """Niveau de température, indépendant de l'état de santé."""
+
+    NORMAL = "normal"
+    WARM = "warm"      # chaude
+    HOT = "hot"        # trop chaude
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class TemperatureThresholds:
+    warm: int  # « chaude » à partir de cette valeur (°C)
+    hot: int   # « trop chaude » à partir de cette valeur (°C)
+
+
+@dataclass(frozen=True)
+class TemperatureAssessment:
+    level: TemperatureLevel
+    celsius: int | None
+    profile: str  # type de disque dont les seuils sont appliqués (« disque dur », « SSD »…)
+    thresholds: TemperatureThresholds
