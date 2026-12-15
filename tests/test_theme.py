@@ -138,3 +138,29 @@ def test_relief_and_hollow_edges_are_visible_enough() -> None:
     assert contrast_ratio(DARK.light_shadow, DARK.background) >= 1.35
     assert contrast_ratio(DARK.dark_shadow, DARK.background) >= 1.3
     assert theme.SHADOW_OFFSET == 6
+
+
+# --- Relief du thème sombre (faces bombées) -------------------------------------------------
+
+def test_dark_faces_are_convex_and_light_faces_flat() -> None:
+    assert DARK.face_gradient > 0 and LIGHT.face_gradient == 0
+    raised = surface_image(QSize(240, 140), 16, False, DARK, 1.0)
+    top_left, bottom_right = raised.pixelColor(24, 24), raised.pixelColor(215, 115)
+    assert top_left.lightness() > bottom_right.lightness()  # bombé
+    hollow = surface_image(QSize(240, 140), 16, True, DARK, 1.0)
+    # En creux : sombre en haut à gauche, clair en bas à droite (au centre des bords).
+    assert hollow.pixelColor(60, 40).lightness() < hollow.pixelColor(180, 100).lightness()
+    flat = surface_image(QSize(240, 140), 16, False, LIGHT, 1.0)
+    assert flat.pixelColor(40, 40).name() == flat.pixelColor(200, 100).name() == LIGHT.background
+
+
+def test_text_stays_readable_on_the_lightest_part_of_dark_faces() -> None:
+    lightest = QColor(DARK.background).lighter(100 + DARK.face_gradient).name()
+    for color in [DARK.text, DARK.muted, *DARK.status_text.values(),
+                  *DARK.temperature_text.values()]:
+        assert contrast_ratio(color, lightest) >= 4.5, color
+
+
+def test_dark_shadows_give_visible_relief() -> None:
+    assert contrast_ratio(DARK.light_shadow, DARK.background) >= 1.6
+    assert contrast_ratio(DARK.dark_shadow, DARK.background) >= 1.4

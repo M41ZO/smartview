@@ -17,10 +17,12 @@ from importlib.resources import files
 
 from PySide6.QtCore import QEasingCurve, QObject, QRectF, QSize, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import (
+    QBrush,
     QColor,
     QFontDatabase,
     QGuiApplication,
     QImage,
+    QLinearGradient,
     QPainter,
     QPainterPath,
     QPalette,
@@ -42,6 +44,9 @@ class Theme:
     # Couleurs de TEXTE sur le fond (contraste ≥ 4.5:1, vérifié par test).
     status_text: dict[HealthStatus, str] = field(hash=False)
     temperature_text: dict[TemperatureLevel, str] = field(hash=False)
+    # Dégradé des faces (en %, via QColor.lighter/darker) : bombé pour le relief,
+    # creusé pour les creux. 0 : faces plates.
+    face_gradient: int = 0
 
 
 LIGHT = Theme(
@@ -55,12 +60,14 @@ LIGHT = Theme(
                       TemperatureLevel.HOT: "#a4231b", TemperatureLevel.UNKNOWN: "#444d58"},
 )
 DARK = Theme(
-    name="dark", background="#2b2f35", light_shadow="#40464f", dark_shadow="#15171a",
+    # Relief renforcé (« trop vide » sinon) : ombres plus marquées et faces bombées.
+    name="dark", background="#2b2f35", light_shadow="#4a515c", dark_shadow="#0e0f11",
     text="#e3e6ea", muted="#a3abb6", accent="#3d8bfd",
     status_text={HealthStatus.GOOD: "#5aa2f5", HealthStatus.CAUTION: "#f2c230",
                  HealthStatus.BAD: "#ff6b6b", HealthStatus.UNKNOWN: "#a3abb6"},
     temperature_text={TemperatureLevel.NORMAL: "#4cc38a", TemperatureLevel.WARM: "#f2c230",
                       TemperatureLevel.HOT: "#ff6b6b", TemperatureLevel.UNKNOWN: "#a3abb6"},
+    face_gradient=10,
 )
 
 _current: Theme = LIGHT
@@ -296,6 +303,20 @@ def _blurred(path: QPainterPath, size: QSize, color: str, blur: int, dpr: float)
     return result
 
 
+def _face_brush(face: QRectF, theme: Theme, convex: bool) -> QBrush:
+    """Face plate, ou dégradé diagonal : bombée (claire en haut à gauche) en
+    relief, creusée (sombre en haut à gauche) en creux."""
+    base = QColor(theme.background)
+    if not theme.face_gradient:
+        return QBrush(base)
+    light = base.lighter(100 + theme.face_gradient)
+    dark = base.darker(100 + theme.face_gradient)
+    gradient = QLinearGradient(face.topLeft(), face.bottomRight())
+    gradient.setColorAt(0.0, light if convex else dark)
+    gradient.setColorAt(1.0, dark if convex else light)
+    return QBrush(gradient)
+
+
 def surface_image(size: QSize, radius: float, inset: bool, theme: Theme, dpr: float) -> QImage:
     """Image complète d'une surface (ombres + face), mise en cache."""
     key = (size.width(), size.height(), radius, inset, theme.name, dpr)
@@ -317,9 +338,9 @@ def surface_image(size: QSize, radius: float, inset: bool, theme: Theme, dpr: fl
     if not inset:
         for color, delta in ((theme.light_shadow, -offset), (theme.dark_shadow, offset)):
             painter.drawImage(delta, delta, _blurred(face_path, size, color, SHADOW_BLUR, dpr))
-        painter.fillPath(face_path, QColor(theme.background))
+        painter.fillPath(face_path, _face_brush(face, theme, convex=True))
     else:
-        painter.fillPath(face_path, QColor(theme.background))
+        painter.fillPath(face_path, _face_brush(face, theme, convex=False))
         painter.setClipPath(face_path)
         outside = QPainterPath()
         outside.addRect(QRectF(-50, -50, size.width() + 100, size.height() + 100))
