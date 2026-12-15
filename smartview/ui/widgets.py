@@ -8,9 +8,10 @@ fonds de lignes surlignées utilisent STATUS_STYLES.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
-from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -18,11 +19,13 @@ from PySide6.QtGui import (
     QFontMetrics,
     QIcon,
     QPainter,
+    QPainterPath,
     QPalette,
     QPen,
     QPixmap,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
@@ -41,7 +44,10 @@ from smartview.core.models import (
 )
 from smartview.core.temperature import temperature_ranges
 
+from .theme import MODES as THEME_MODES
 from .theme import SHADOW_MARGIN, NeuSurface, current, notifier, paint_surface
+from .theme import mode as theme_mode
+from .theme import set_mode as set_theme_mode
 
 NO_VALUE = "—"
 
@@ -387,7 +393,9 @@ class NeuButton(QToolButton):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        # Focus au clavier seulement (Tab) : l'anneau de focus n'apparaît pas
+        # après un simple clic de souris.
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         notifier().changed.connect(self.update)
 
     def face(self) -> QRectF:
@@ -492,3 +500,85 @@ class AppTitle(QWidget):
         painter.setPen(QColor(theme.text))
         painter.drawText(rect, align, self._text)
         painter.end()
+
+
+THEME_MODE_LABELS = {
+    "system": "automatique (suit le système)",
+    "light": "clair",
+    "dark": "sombre",
+}
+
+
+class ThemeButton(NeuButton):
+    """Petit bouton rond : automatique → clair → sombre → automatique.
+
+    Icône peinte (pas de police) : demi-disque, soleil ou croissant.
+    """
+
+    RADIUS = 15
+    PADDING = (7, 7)
+    ICON = 16
+
+    modeChanged = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setAccessibleName("Thème")
+        self.clicked.connect(self.cycle)
+        self._refresh()
+
+    def mode(self) -> str:
+        return theme_mode()
+
+    def content_size(self) -> QSize:
+        return QSize(self.ICON, self.ICON)
+
+    def cycle(self) -> None:
+        order = THEME_MODES
+        next_mode = order[(order.index(theme_mode()) + 1) % len(order)]
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            set_theme_mode(app, next_mode)
+        self._refresh()
+        self.modeChanged.emit(next_mode)
+
+    def _refresh(self) -> None:
+        self.setToolTip(f"Thème : {THEME_MODE_LABELS[theme_mode()]}\n"
+                        "Cliquer pour changer (automatique, clair, sombre)")
+        self.update()
+
+    def paint_content(self, painter: QPainter, face: QRectF, color: QColor) -> None:
+        size = self.ICON
+        box = QRectF(face.center().x() - size / 2, face.center().y() - size / 2, size, size)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        current_mode = theme_mode()
+        if current_mode == "light":  # soleil : disque + 8 rayons
+            core = box.adjusted(4.5, 4.5, -4.5, -4.5)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawEllipse(core)
+            painter.setPen(QPen(color, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            center = box.center()
+            for i in range(8):
+                angle = i * math.pi / 4
+                inner, outer = size * 0.36, size * 0.5
+                painter.drawLine(
+                    QPointF(center.x() + inner * math.cos(angle), center.y() + inner * math.sin(angle)),
+                    QPointF(center.x() + outer * math.cos(angle), center.y() + outer * math.sin(angle)))
+        elif current_mode == "dark":  # croissant : disque moins un disque décalé
+            disc = QPainterPath()
+            disc.addEllipse(box.adjusted(1, 1, -1, -1))
+            bite = QPainterPath()
+            bite.addEllipse(box.adjusted(1, 1, -1, -1).translated(size * 0.32, -size * 0.22))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.fillPath(disc.subtracted(bite), color)
+        else:  # automatique : cercle dont la moitié gauche est pleine
+            circle = box.adjusted(1, 1, -1, -1)
+            painter.setPen(QPen(color, 1.5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(circle)
+            half = QPainterPath()
+            half.moveTo(circle.center())
+            half.arcTo(circle, 90, 180)
+            half.closeSubpath()
+            painter.fillPath(half, color)

@@ -56,6 +56,11 @@ def _qt_cleanup() -> Iterator[None]:
     app = QApplication.instance()
     if app is None:
         return
+    from smartview.ui import theme
+
+    if theme.mode() != "system" or theme.current() is not theme.LIGHT:
+        theme._mode = "system"  # un test a changé de thème : état initial
+        theme.apply(app, theme.LIGHT)
     for widget in QApplication.topLevelWidgets():
         widget.close()
         widget.deleteLater()

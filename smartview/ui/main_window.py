@@ -35,7 +35,7 @@ from smartview.core.models import (
 from .disk_tab import DiskPage, DiskSelector
 from .smart_service import GLOBAL_ERRORS, SmartService
 from .theme import NeuSurface
-from .widgets import AppTitle, MessageBar, NeuButton, describe_error, muted
+from .widgets import AppTitle, MessageBar, NeuButton, ThemeButton, describe_error, muted
 
 # Erreurs qui signifient « ce disque n'est plus là » : bouton grisé.
 ABSENT_ERRORS = frozenset({SmartErrorKind.DEVICE_NOT_FOUND})
@@ -51,6 +51,7 @@ AUTO_REFRESH_CHOICES: tuple[tuple[int, str], ...] = (
     (60, "Toutes les heures"),
 )
 SETTINGS_AUTO_REFRESH = "auto_refresh_minutes"
+THEME_SETTING = "theme"  # « system », « light » ou « dark »
 
 # Après ces erreurs, le rafraîchissement automatique est suspendu jusqu'au
 # prochain rafraîchissement manuel : sinon la fenêtre pkexec que
@@ -116,6 +117,11 @@ class MainWindow(QMainWindow):
         top_bar.addWidget(self.refresh_button)
         top_bar.addWidget(self.auto_box)
         top_bar.addStretch(1)
+        # Choix du thème, discret : petit bouton rond à gauche du titre.
+        self.theme_button = ThemeButton()
+        self.theme_button.modeChanged.connect(
+            lambda mode: self.settings.setValue(THEME_SETTING, mode))
+        top_bar.addWidget(self.theme_button)
         self.title = AppTitle("SmartView")  # espace libre en haut à droite
         top_bar.addWidget(self.title)
 

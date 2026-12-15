@@ -104,3 +104,69 @@ def test_neu_button_focus_ring_uses_accent(monkeypatch: pytest.MonkeyPatch) -> N
     ring = [focused.pixelColor(x + dx, y) for dx in range(3)]
     assert any(abs(c.blue() - accent.blue()) < 40 and c.blue() > c.red() + 40 for c in ring)
     assert plain.pixelColor(x, y) != focused.pixelColor(x, y)
+
+
+# --- Bouton de thème ---------------------------------------------------------------------
+
+def test_theme_button_cycles_modes_and_reports_them() -> None:
+    from smartview.ui import theme
+    from smartview.ui.widgets import ThemeButton
+
+    button = ThemeButton()
+    seen: list[str] = []
+    button.modeChanged.connect(seen.append)
+    assert theme.mode() == "system" and "automatique" in button.toolTip()
+    images = [render(button)]
+    for expected in ("light", "dark", "system"):
+        button.click()
+        assert theme.mode() == expected
+        images.append(render(button))
+    assert seen == ["light", "dark", "system"]
+    assert theme.current() is theme.LIGHT  # automatique hors écran : clair
+    assert button.toolTip().splitlines()[0] == "Thème : automatique (suit le système)"
+    # Une icône différente par mode (demi-disque, soleil, croissant).
+    icons = [img.copy(img.rect().center().x() - 9, img.rect().center().y() - 9, 18, 18)
+             for img in images[:3]]
+    assert icons[0] != icons[1] != icons[2] != icons[0]
+
+
+def test_theme_button_is_small_and_next_to_title() -> None:
+    from smartview.ui.main_window import MainWindow
+    from smartview.ui.smart_service import SmartService
+
+    from .qt_helpers import PendingRunner
+
+    window = MainWindow(SmartService(PendingRunner(), None, "/usr/sbin/smartctl"))
+    window.resize(1000, 700)
+    window.show()
+    button, title = window.theme_button, window.title
+    assert button.sizeHint().width() <= 2 * SHADOW_MARGIN + 34  # discret
+    assert button.geometry().right() <= title.geometry().left()
+    window.close()
+
+
+def test_theme_choice_is_saved(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from PySide6.QtCore import QSettings
+
+    from smartview.ui.main_window import THEME_SETTING, MainWindow
+    from smartview.ui.smart_service import SmartService
+
+    from .qt_helpers import PendingRunner
+
+    settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+    window = MainWindow(SmartService(PendingRunner(), None, "/usr/sbin/smartctl"),
+                        settings=settings)
+    window.theme_button.click()
+    assert settings.value(THEME_SETTING) == "light"
+    window.theme_button.click()
+    assert settings.value(THEME_SETTING) == "dark"
+    window.close()
+
+
+def test_buttons_take_focus_from_keyboard_only() -> None:
+    from PySide6.QtCore import Qt
+
+    from smartview.ui.widgets import ThemeButton
+
+    for button in (NeuButton(), DiskButton("/dev/sda"), ThemeButton()):
+        assert button.focusPolicy() == Qt.FocusPolicy.TabFocus  # pas d'anneau après un clic

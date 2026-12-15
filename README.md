@@ -27,8 +27,9 @@ et Qt 6 (PySide6).
   mémorisation du choix.
 - Mode `--demo` : données d'exemple, sans root ni matériel.
 - Style néomorphique (surfaces en relief ou en creux), en thème clair ou
-  sombre selon le réglage du système, y compris s'il change pendant
-  l'exécution.
+  sombre. Le petit bouton rond à gauche du titre passe de « automatique »
+  (suit le système, y compris s'il change pendant l'exécution) à « clair »,
+  puis à « sombre ». Le choix est mémorisé.
 - Titre « SmartView » en haut à droite, dans la police UnifrakturMaguntia,
   livrée avec l'application (voir [Crédits](#crédits)).
 

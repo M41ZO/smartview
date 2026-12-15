@@ -37,17 +37,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(ROOT_REFUSED, file=sys.stderr)
         return 1
 
+    from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
 
     from smartview.ui import theme
-    from smartview.ui.main_window import MainWindow
+    from smartview.ui.main_window import THEME_SETTING, MainWindow
     from smartview.ui.smart_service import SmartService
 
     app = QApplication(argv)
     app.setApplicationName("SmartView")
     app.setOrganizationName("smartview")
     app.setDesktopFileName("smartview")
-    theme.install(app)  # avant toute fenêtre : palette et surfaces cohérentes
+    # Avant toute fenêtre : palette et surfaces cohérentes ; mode mémorisé.
+    saved_mode = str(QSettings().value(THEME_SETTING, "system"))
+    theme.install(app, saved_mode)
 
     service = SmartService.create_demo() if args.demo else SmartService.create()
     window = MainWindow(service, demo=args.demo)

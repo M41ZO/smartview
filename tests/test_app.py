@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -62,12 +63,17 @@ sys.exit(entry.main(["smartview", "--demo"]))
 """
 
 
-def test_real_entry_point_applies_a_consistent_theme() -> None:
+def run_probe(code: str, config_home: Path) -> subprocess.CompletedProcess[str]:
+    """Lance une sonde avec une configuration isolée (jamais celle de l'utilisateur)."""
+    return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                          timeout=60, env={**os.environ, "QT_QPA_PLATFORM": "offscreen",
+                                           "XDG_CONFIG_HOME": str(config_home)})
+
+
+def test_real_entry_point_applies_a_consistent_theme(tmp_path: Path) -> None:
     # Régression : main() n'appliquait pas le thème ; les surfaces étaient
     # peintes en clair sur une palette système sombre (texte illisible).
-    result = subprocess.run([sys.executable, "-c", ENTRY_POINT_PROBE], capture_output=True,
-                            text=True, timeout=60,
-                            env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+    result = run_probe(ENTRY_POINT_PROBE, tmp_path)
     assert result.returncode == 0, result.stderr
     name, surfaces, window_bg, stylesheet_applied, title_font = result.stdout.split()
     assert name in ("light", "dark")
@@ -94,13 +100,26 @@ widgets.QApplication = DarkSystemApplication
 """ + ENTRY_POINT_PROBE
 
 
-def test_dark_system_gives_dark_theme_everywhere() -> None:
+def test_dark_system_gives_dark_theme_everywhere(tmp_path: Path) -> None:
     # Cas réel du 15/12 : KDE en sombre. Détection AVANT le passage à Fusion.
-    result = subprocess.run([sys.executable, "-c", DARK_SYSTEM_PROBE], capture_output=True,
-                            text=True, timeout=60,
-                            env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+    result = run_probe(DARK_SYSTEM_PROBE, tmp_path)
     assert result.returncode == 0, result.stderr
     name, surfaces, window_bg, stylesheet_applied, _title_font = result.stdout.split()
     assert name == "dark"
     assert window_bg == surfaces
     assert stylesheet_applied == "True"
+
+
+
+@pytest.mark.parametrize("saved, expected", [("dark", "dark"), ("light", "light"),
+                                             ("n'importe quoi", "light")])
+def test_saved_theme_mode_is_restored_at_startup(tmp_path: Path, saved: str,
+                                                 expected: str) -> None:
+    # Préférence mémorisée par QSettings (~/.config/smartview/SmartView.conf).
+    config = tmp_path / "smartview"
+    config.mkdir()
+    (config / "SmartView.conf").write_text(f"[General]\ntheme={saved}\n")
+    result = run_probe(ENTRY_POINT_PROBE, tmp_path)
+    assert result.returncode == 0, result.stderr
+    name, surfaces, window_bg, _sheet, _font = result.stdout.split()
+    assert name == expected and window_bg == surfaces

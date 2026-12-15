@@ -83,3 +83,40 @@ def test_neu_surface_widget_paints_and_toggles() -> None:
     inset = surface.grab().toImage()
     assert surface.inset
     assert raised != inset
+
+
+# --- Modes : automatique / clair / sombre ------------------------------------------------
+
+def test_forced_modes(qapp: QApplication) -> None:
+    theme.set_mode(qapp, "dark")
+    assert theme.mode() == "dark" and theme.current() is DARK
+    theme.set_mode(qapp, "light")
+    assert theme.current() is LIGHT
+    with pytest.raises(ValueError):
+        theme.set_mode(qapp, "violet")
+
+
+def test_forced_mode_ignores_system_changes(qapp: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(theme, "_system_palette_is_dark", False)  # système en clair
+    theme.set_mode(qapp, "dark")
+    theme._on_system_scheme_changed(qapp)  # le système notifie un changement
+    assert theme.current() is DARK  # le choix forcé est conservé
+
+
+def test_back_to_automatic_uses_the_system_palette_not_ours(
+        qapp: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Système sombre mémorisé au démarrage ; la palette courante (la nôtre) est claire.
+    monkeypatch.setattr(theme, "_system_palette_is_dark", True)
+    monkeypatch.setattr(theme.QGuiApplication.styleHints(), "colorScheme",
+                        lambda: theme.Qt.ColorScheme.Unknown, raising=False)
+    theme.set_mode(qapp, "light")
+    theme.set_mode(qapp, "system")
+    assert theme.current() is DARK
+
+
+def test_automatic_mode_follows_system_changes(qapp: QApplication,
+                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    theme.set_mode(qapp, "system")
+    monkeypatch.setattr(theme, "system_theme", lambda _app: DARK)
+    theme._on_system_scheme_changed(qapp)
+    assert theme.current() is DARK

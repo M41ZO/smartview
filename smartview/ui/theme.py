@@ -157,7 +157,10 @@ def separator_color(theme: Theme) -> QColor:
 
 
 def apply(app: QApplication, theme: Theme) -> None:
-    global _current
+    global _current, _system_palette_is_dark
+    if _system_palette_is_dark is None:
+        # Première application : dernière occasion de lire la palette du système.
+        _system_palette_is_dark = app.palette().color(QPalette.ColorRole.Window).lightness() < 128
     _current = theme
     app.setPalette(palette_for(theme))
     app.setStyleSheet(stylesheet_for(theme))
@@ -165,14 +168,51 @@ def apply(app: QApplication, theme: Theme) -> None:
     notifier().changed.emit()
 
 
+# Mode de thème choisi par l'utilisateur : suivre le système, ou forcer.
+MODES = ("system", "light", "dark")
+_mode = "system"
+# Luminosité de la palette du SYSTÈME, mémorisée au démarrage : une fois notre
+# propre palette appliquée, on ne pourrait plus la lire.
+_system_palette_is_dark: bool | None = None
+
+
+def mode() -> str:
+    return _mode
+
+
 def system_theme(app: QApplication) -> Theme:
-    """Thème clair ou sombre selon le système (repli : luminosité de la palette)."""
+    """Thème clair ou sombre selon le système (repli : luminosité de sa palette)."""
     scheme = QGuiApplication.styleHints().colorScheme()
     if scheme == Qt.ColorScheme.Dark:
         return DARK
     if scheme == Qt.ColorScheme.Light:
         return LIGHT
+    if _system_palette_is_dark is not None:
+        return DARK if _system_palette_is_dark else LIGHT
     return DARK if app.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
+
+
+def resolve(app: QApplication) -> Theme:
+    """Thème à appliquer pour le mode courant."""
+    if _mode == "light":
+        return LIGHT
+    if _mode == "dark":
+        return DARK
+    return system_theme(app)
+
+
+def set_mode(app: QApplication, new_mode: str) -> None:
+    """Change de mode (« system », « light » ou « dark ») et applique le thème."""
+    global _mode
+    if new_mode not in MODES:
+        raise ValueError(f"mode de thème inconnu : {new_mode!r}")
+    _mode = new_mode
+    apply(app, resolve(app))
+
+
+def _on_system_scheme_changed(app: QApplication) -> None:
+    if _mode == "system":  # un mode forcé ignore les changements du système
+        apply(app, system_theme(app))
 
 
 # Polices livrées dans smartview/fonts (licence SIL OFL 1.1, voir OFL.txt).
@@ -196,20 +236,23 @@ def load_bundled_fonts() -> list[str]:
     return list(_loaded_families)
 
 
-def install(app: QApplication) -> None:
-    """Applique le thème du système et suit ses changements.
+def install(app: QApplication, initial_mode: str = "system") -> None:
+    """Applique le thème (mode mémorisé, par défaut celui du système) et suit
+    les changements du système en mode automatique.
 
     À appeler au démarrage, AVANT de créer les fenêtres : sans cela, la
     fenêtre garde la palette du système alors que les surfaces sont peintes
     avec la palette de SmartView (texte illisible). Le thème est détecté
     avant le passage au style Fusion, par simple précaution.
     """
+    global _mode, _system_palette_is_dark
     load_bundled_fonts()
-    detected = system_theme(app)
+    _system_palette_is_dark = app.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    _mode = initial_mode if initial_mode in MODES else "system"
     app.setStyle("Fusion")  # rendu identique partout, piloté par notre palette
-    apply(app, detected)
+    apply(app, resolve(app))
     QGuiApplication.styleHints().colorSchemeChanged.connect(
-        lambda scheme: apply(app, DARK if scheme == Qt.ColorScheme.Dark else LIGHT))
+        lambda _scheme: _on_system_scheme_changed(app))
 
 
 # --------------------------------------------------------------------------
