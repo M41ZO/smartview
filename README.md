@@ -267,7 +267,7 @@ smartview/
   app.py             # point d'entrée, --demo, refus du root
 polkit/              # smartview-helper, action et règle polkit, script d'installation
 data/                # smartview.desktop, titre en PNG transparent
-tools/               # derive_fixtures.py, render_title.py
+tools/               # derive_fixtures.py, anonymize_fixtures.py, render_title.py
 tests/
 ```
 
@@ -303,6 +303,17 @@ modifie que les champs concernés :
 ```sh
 python -I tools/derive_fixtures.py
 ```
+
+Les identifiants uniques des sorties réelles (numéro de série, WWN,
+identifiant d'unité logique) sont remplacés par des valeurs fictives. Les
+données SMART ne changent pas. Après l'ajout d'une nouvelle sortie réelle,
+lancez :
+
+```sh
+python -I tools/anonymize_fixtures.py && python -I tools/derive_fixtures.py
+```
+
+Un test échoue tant qu'une fixture contient un identifiant réel.
 
 ## Limites actuelles
 
