@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "smartview"
-version = "0.1.0"
+version = "0.1.1"
 description = "Affichage de l'état SMART des disques (smartctl) pour KDE et GNOME"
 readme = "README.md"
 requires-python = ">=3.11"

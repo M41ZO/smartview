@@ -1,3 +1,11 @@
+smartview (0.1.1) unstable; urgency=medium
+
+  * Pages de manuel smartview(1), en anglais et en français.
+  * Dérogations lintian justifiées pour la police du titre, absente des
+    dépôts Debian et livrée avec l'application (SIL OFL 1.1).
+
+ -- maizo <296987703+M41ZO@users.noreply.github.com>  Tue, 15 Dec 2026 16:39:09 +0100
+
 smartview (0.1.0) unstable; urgency=medium
 
   * Première version : lecture SMART via smartctl (SATA, NVMe, USB), état

@@ -1,0 +1,6 @@
+# Police du titre (UnifrakturMaguntia, SIL OFL 1.1) : absente des dépôts
+# Debian, donc livrée avec l'application et chargée depuis son paquet Python ;
+# la licence OFL doit l'accompagner.
+smartview: font-outside-font-dir [usr/lib/python3/dist-packages/smartview/fonts/UnifrakturMaguntia-Book.ttf]
+smartview: font-in-non-font-package [usr/lib/python3/dist-packages/smartview/fonts/UnifrakturMaguntia-Book.ttf]
+smartview: package-contains-documentation-outside-usr-share-doc [usr/lib/python3/dist-packages/smartview/fonts/OFL.txt]

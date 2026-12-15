@@ -1,0 +1,47 @@
+.TH SMARTVIEW 1 "décembre 2026" "smartview 0.1.1" "Commandes de l'utilisateur"
+.SH NOM
+smartview \- affichage de l'état SMART des disques
+.SH SYNOPSIS
+.B smartview
+.RB [ \-\-demo ]
+.SH DESCRIPTION
+.B smartview
+affiche l'état SMART des disques SATA (HDD et SSD), NVMe et USB, à l'aide de
+.BR smartctl (8)
+en mode JSON. Pour chaque disque, il indique un état global (bon, attention,
+mauvais ou inconnu) avec ses raisons, la température, l'identité du disque et
+le tableau des attributs SMART.
+.PP
+Les données SMART sont lues par un petit programme auxiliaire en lecture
+seule, lancé par
+.BR pkexec (1)
+: le mot de passe administrateur peut être demandé. L'interface graphique,
+elle, ne s'exécute jamais en root et refuse de démarrer si c'est le cas.
+.SH OPTIONS
+.TP
+.B \-\-demo
+Afficher des données d'exemple au lieu de lire les disques : ni droits root,
+ni matériel nécessaires.
+.TP
+.BR \-h ", " \-\-help
+Afficher une courte aide et quitter.
+.SH FICHIERS
+.TP
+.I /usr/libexec/smartview/smartview\-helper
+Programme auxiliaire en lecture seule lancé par pkexec (n'accepte qu'une
+commande de scan et une commande de lecture).
+.TP
+.I /usr/share/polkit\-1/actions/org.smartview.read\-smart.policy
+Action polkit utilisée par le programme auxiliaire.
+.TP
+.I /usr/share/doc/smartview/examples/50\-smartview.rules
+Règle polkit facultative : les membres du groupe
+.B smartview
+lisent les données SMART sans mot de passe (non activée par défaut).
+.TP
+.I ~/.config/smartview/SmartView.conf
+Réglages de l'utilisateur (thème, rafraîchissement automatique).
+.SH VOIR AUSSI
+.BR smartctl (8),
+.BR pkexec (1),
+.BR polkit (8)

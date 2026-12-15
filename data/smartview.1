@@ -1,0 +1,46 @@
+.TH SMARTVIEW 1 "December 2026" "smartview 0.1.1" "User Commands"
+.SH NAME
+smartview \- graphical viewer for the SMART health status of disks
+.SH SYNOPSIS
+.B smartview
+.RB [ \-\-demo ]
+.SH DESCRIPTION
+.B smartview
+shows the SMART status of SATA HDDs, SATA SSDs, NVMe drives and USB disks,
+using
+.BR smartctl (8)
+in JSON mode. For each disk it displays an overall health state (good,
+caution, bad or unknown) with its reasons, the temperature, identity
+information and the table of SMART attributes.
+.PP
+SMART data is read through a small read\-only helper started with
+.BR pkexec (1);
+the administrator password may be requested. The graphical interface itself
+never runs as root and refuses to start if it is.
+.SH OPTIONS
+.TP
+.B \-\-demo
+Show example data instead of reading real disks: no root access and no
+hardware needed.
+.TP
+.BR \-h ", " \-\-help
+Show a short help message and exit.
+.SH FILES
+.TP
+.I /usr/libexec/smartview/smartview\-helper
+Read\-only helper run by pkexec (accepts only a scan and a report command).
+.TP
+.I /usr/share/polkit\-1/actions/org.smartview.read\-smart.policy
+polkit action used by the helper.
+.TP
+.I /usr/share/doc/smartview/examples/50\-smartview.rules
+Optional polkit rule letting members of the
+.B smartview
+group read SMART data without a password (not enabled by default).
+.TP
+.I ~/.config/smartview/SmartView.conf
+User settings (theme, automatic refresh interval).
+.SH SEE ALSO
+.BR smartctl (8),
+.BR pkexec (1),
+.BR polkit (8)

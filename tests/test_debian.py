@@ -77,3 +77,29 @@ def test_group_rule_is_only_an_example_not_installed() -> None:
     install = (DEBIAN / "smartview.install").read_text()
     assert "50-smartview.rules" not in install
     assert "rules.d" not in install
+
+
+def test_man_pages_document_the_real_command_line() -> None:
+    from smartview.app import parse_args
+
+    parser_options = {"--demo", "--help"}
+    assert parse_args(["--demo"]).demo is True
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    from smartview.core.smartctl import HELPER_PATH
+
+    listed = (DEBIAN / "smartview.manpages").read_text().split()
+    assert listed == ["data/smartview.1", "data/smartview.fr.1"]
+    for name in listed:
+        page = (ROOT / name).read_text()
+        flat = page.replace("\\-", "-")
+        assert f"smartview {project['version']}" in flat.splitlines()[0]  # version à jour
+        for option in parser_options:
+            assert option in flat, (name, option)
+        assert HELPER_PATH in flat
+
+
+def test_lintian_overrides_target_installed_font_files() -> None:
+    overrides = (DEBIAN / "smartview.lintian-overrides").read_text()
+    for relative in ("smartview/fonts/UnifrakturMaguntia-Book.ttf", "smartview/fonts/OFL.txt"):
+        assert (ROOT / relative).is_file()
+        assert f"usr/lib/python3/dist-packages/{relative}" in overrides
