@@ -148,16 +148,61 @@ def test_device_type_whitelist(dtype: str) -> None:
 
 # --- Vrais rapports (déposés par l'utilisateur) ------------------------------
 
-def test_parse_real_sata_report() -> None:
+def test_parse_real_sata_ssd_identity() -> None:
     report = parse_report(SDA, fixture_text("sata.json"))
-    assert report.model and report.serial and report.firmware
-    assert report.capacity_bytes and report.capacity_bytes > 0
-    assert report.kind in (DriveKind.HDD, DriveKind.SSD)
-    assert report.temperature_c is not None
-    assert report.power_on_hours is not None and report.power_cycles is not None
-    assert report.smart_available is True
-    assert report.attributes and all(a.value is not None for a in report.attributes)
+    assert report.model == "SanDisk SD8SN8U-256G-1006"
+    assert report.firmware == "X4120006"
+    assert report.serial  # non vérifié en clair volontairement
+    assert report.capacity_bytes == 256_060_514_304
+    assert report.interface == "SATA 3.2 · 6.0 Gb/s"  # disque interne : pas de « via sat »
+    assert report.kind is DriveKind.SSD
+    assert report.temperature_c == 27
+    assert report.power_on_hours == 7371
+    assert report.power_cycles == 9227
+    assert (report.smart_available, report.smart_enabled, report.smart_passed) == (True, True, True)
+    assert report.exit_status == SmartctlExit(0)
     assert report.nvme_log is None
+
+
+def test_parse_real_sata_ssd_attributes() -> None:
+    attrs = {a.id: a for a in parse_report(SDA, fixture_text("sata.json")).attributes}
+    assert len(attrs) == 24
+    realloc = attrs[5]
+    assert (realloc.name, realloc.value, realloc.worst, realloc.threshold, realloc.raw_value) == \
+        ("Reallocated_Sector_Ct", 100, 100, 5, 0)
+    assert realloc.prefailure
+    # smartctl omet "thresh" pour certains attributs : seuil inconnu, pas 0.
+    assert attrs[9].threshold is None and attrs[9].raw_value == 7371
+    # La valeur brute « décodée » de smartctl est conservée pour l'affichage.
+    assert attrs[194].raw_string == "27 (Min/Max 4/69)"
+    assert attrs[230].raw_string == "4145 4145 2133"
+
+
+# --- Cas limites dérivés de sata.json (tools/derive_fixtures.py) --------------
+
+def test_parse_failing_disk() -> None:
+    report = parse_report(SDA, fixture_text("sata_failing.json"), 24)
+    assert report.smart_passed is False
+    assert SmartctlExit.DISK_FAILING in report.exit_status
+    assert SmartctlExit.PREFAIL_BELOW_THRESHOLD in report.exit_status
+    realloc = next(a for a in report.attributes if a.id == 5)
+    assert realloc.when_failed == "now"
+
+
+def test_parse_disk_without_smart_is_not_an_error() -> None:
+    report = parse_report(SDA, fixture_text("sata_no_smart.json"), 4)
+    assert report.smart_available is False
+    assert report.model == "SanDisk SD8SN8U-256G-1006"
+    assert report.attributes == ()
+    assert report.temperature_c is None
+    assert SmartctlExit.SMART_COMMAND_FAILED in report.exit_status
+
+
+def test_usb_bridge_unknown_retries_with_sat() -> None:
+    with pytest.raises(SmartError) as exc:
+        parse_report(Disk("/dev/sdb", "", ""), fixture_text("error_usb_bridge_unknown.json"), 1)
+    assert exc.value.kind is SmartErrorKind.USB_BRIDGE_UNKNOWN
+    assert retry_device_type(exc.value, "") == "sat"
 
 
 def test_parse_real_nvme_report() -> None:

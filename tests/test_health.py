@@ -1,11 +1,12 @@
 """Règles de santé, testées sur des SmartReport construits directement.
 
-Les cas sur sorties réelles (sata.json, nvme.json et cas limites dérivés)
-s'ajouteront quand les fixtures seront déposées.
+Les derniers tests portent sur la vraie sortie sata.json et sur les cas
+limites qui en sont dérivés (tools/derive_fixtures.py).
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -164,3 +165,44 @@ def test_nvme_critical_warning_is_bad() -> None:
 
 def test_nvme_spare_below_threshold_is_bad() -> None:
     assert assess(with_nvme(available_spare=5)).status is HealthStatus.BAD
+
+
+# --- Sorties réelles et cas dérivés -------------------------------------------
+
+def real(name: str) -> SmartReport:
+    from smartview.core.smartctl import parse_report
+
+    from .conftest import fixture_text
+
+    data = fixture_text(name)
+    return parse_report(SDA, data, json.loads(data)["smartctl"]["exit_status"])
+
+
+def test_real_sata_ssd_is_caution_only_because_of_188() -> None:
+    # Disque sain, mais Command_Timeout (188) brut = 318 : règle volontaire.
+    result = assess(real("sata.json"))
+    assert result.status is HealthStatus.CAUTION
+    assert result.reasons == ("timeouts de commande : 318",)
+
+
+def test_real_sata_ssd_without_188_rule_is_good(monkeypatch: pytest.MonkeyPatch) -> None:
+    rules = {k: v for k, v in CAUTION_RAW_ATTRIBUTES.items() if k != 188}
+    monkeypatch.setattr("smartview.core.health.CAUTION_RAW_ATTRIBUTES", rules)
+    assert assess(real("sata.json")).status is HealthStatus.GOOD
+
+
+def test_reallocated_sectors_is_caution() -> None:
+    result = assess(real("sata_reallocated.json"))
+    assert result.status is HealthStatus.CAUTION
+    assert "secteurs réalloués : 8" in result.reasons
+
+
+def test_failing_disk_is_bad() -> None:
+    result = assess(real("sata_failing.json"))
+    assert result.status is HealthStatus.BAD
+    assert "le test SMART global a échoué" in result.reasons
+    assert any(r.startswith("attribut pre-fail 5 ") for r in result.reasons)
+
+
+def test_disk_without_smart_is_unknown() -> None:
+    assert assess(real("sata_no_smart.json")).status is HealthStatus.UNKNOWN

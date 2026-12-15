@@ -1,0 +1,94 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      4
+    ],
+    "pre_release": false,
+    "svn_revision": "5530",
+    "platform_info": "x86_64-linux-7.1.13+parrot7-amd64",
+    "build_info": "(local build)",
+    "argv": [
+      "smartctl",
+      "-a",
+      "--json",
+      "/dev/sda"
+    ],
+    "drive_database_version": {
+      "string": "7.3/5528"
+    },
+    "exit_status": 4,
+    "messages": [
+      {
+        "string": "A mandatory SMART command failed: exiting. To continue, add one or more '-T permissive' options.",
+        "severity": "error"
+      }
+    ]
+  },
+  "local_time": {
+    "time_t": 1797328173,
+    "asctime": "Tue Dec 15 10:49:33 2026 CET"
+  },
+  "device": {
+    "name": "/dev/sda",
+    "info_name": "/dev/sda [SAT]",
+    "type": "sat",
+    "protocol": "ATA"
+  },
+  "model_family": "Marvell based SanDisk SSDs",
+  "model_name": "SanDisk SD8SN8U-256G-1006",
+  "serial_number": "ANON00000001",
+  "wwn": {
+    "naa": 5,
+    "oui": 6980,
+    "id": 1
+  },
+  "firmware_version": "X4120006",
+  "user_capacity": {
+    "blocks": 500118192,
+    "bytes": 256060514304
+  },
+  "logical_block_size": 512,
+  "physical_block_size": 4096,
+  "rotation_rate": 0,
+  "form_factor": {
+    "ata_value": 5,
+    "name": "< 1.8 inches"
+  },
+  "trim": {
+    "supported": true,
+    "deterministic": true,
+    "zeroed": true
+  },
+  "in_smartctl_database": true,
+  "ata_version": {
+    "string": "ACS-2 T13/2015-D revision 3",
+    "major_value": 1008,
+    "minor_value": 272
+  },
+  "sata_version": {
+    "string": "SATA 3.2",
+    "value": 255
+  },
+  "interface_speed": {
+    "max": {
+      "sata_value": 14,
+      "string": "6.0 Gb/s",
+      "units_per_second": 60,
+      "bits_per_unit": 100000000
+    },
+    "current": {
+      "sata_value": 3,
+      "string": "6.0 Gb/s",
+      "units_per_second": 60,
+      "bits_per_unit": 100000000
+    }
+  },
+  "smart_support": {
+    "available": false
+  }
+}
