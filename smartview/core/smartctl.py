@@ -258,9 +258,10 @@ def _interface(data: dict[str, Any]) -> str:
         text = " · ".join(parts)
     else:
         text = protocol
-    # info_name vaut par ex. "/dev/sdb [SAT]" pour un disque derrière un bridge USB
+    # Sous Linux, un disque SATA interne est lui aussi de type "sat" : on ne
+    # signale que les types propres aux bridges USB (usbjmicron, sntasmedia…).
     dtype = device.get("type", "")
-    if dtype and dtype not in ("ata", "nvme", "scsi"):
+    if dtype.startswith(("usb", "snt")):
         text = f"{text} (via {dtype})" if text else dtype
     return text
 
