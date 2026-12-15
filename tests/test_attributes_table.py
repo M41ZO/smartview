@@ -200,8 +200,7 @@ def test_caution_row_is_highlighted(model: AttributesModel) -> None:
     assert brush.color().name() == STATUS_STYLES[HealthStatus.CAUTION].background
     assert brush.color().alpha() == ROW_TINT_ALPHA
     assert model.index(row, COL_ID).data(Qt.ItemDataRole.DecorationRole) is not None
-    assert "<b>Secteurs réalloués : 8</b>" in model.index(row, COL_NAME).data(
-        Qt.ItemDataRole.ToolTipRole)
+    assert model.index(row, COL_NAME).data(Qt.ItemDataRole.ToolTipRole) == "Secteurs réalloués : 8"
     assert model.index(row, COL_VALUE).data(Qt.ItemDataRole.ToolTipRole) == "Secteurs réalloués : 8"
     others = [r for r in range(model.rowCount()) if r != row]
     assert all(model.index(r, 0).data(Qt.ItemDataRole.BackgroundRole) is None for r in others)
@@ -309,30 +308,15 @@ def test_selected_attribute_maps_through_sorted_proxy() -> None:
 
 # --- Noms français et infobulle explicative -------------------------------------------------
 
-def test_name_tooltip_explains_attribute(model: AttributesModel) -> None:
+def test_name_has_no_explanation_tooltip(model: AttributesModel) -> None:
     fill(model, "sata.json")
-    tip = model.index(row_of(model, 5), COL_NAME).data(Qt.ItemDataRole.ToolTipRole)
-    assert tip.startswith("<qt>")  # texte enrichi : Qt le fait passer à la ligne
-    assert "<b>Secteurs réalloués</b>" in tip
-    assert "Nom smartctl : Reallocated_Sector_Ct · ID 5" in tip
-    assert "Le brut devrait rester à 0" in tip
-    assert "Attribut critique (pre-fail)" in tip
-    old_age = model.index(row_of(model, 9), COL_NAME).data(Qt.ItemDataRole.ToolTipRole)
-    assert "Attribut d'usure (old-age)" in old_age
+    assert model.index(row_of(model, 5), COL_NAME).data(Qt.ItemDataRole.ToolTipRole) is None
 
 
-def test_nvme_tooltip_has_no_prefail_note(model: AttributesModel) -> None:
+def test_nvme_fields_are_shown_in_french(model: AttributesModel) -> None:
     model.set_attributes([SmartAttribute(14, "Media and Data Integrity Errors",
                                          None, None, None, 0, "0")])
-    tip = model.index(0, COL_NAME).data(Qt.ItemDataRole.ToolTipRole)
     assert model.index(0, COL_NAME).data(DISPLAY) == "Erreurs média et intégrité"
-    assert "Doit valoir 0" in tip and "pre-fail" not in tip and "old-age" not in tip
-
-
-def test_tooltip_escapes_html(model: AttributesModel) -> None:
-    model.set_attributes([SmartAttribute(250, "Odd_<b>_Name", 100, 100, 0, 0, "0")])
-    tip = model.index(0, COL_NAME).data(Qt.ItemDataRole.ToolTipRole)
-    assert "Odd_&lt;b&gt;_Name" in tip and "Odd_<b>" not in tip
 
 
 def test_sort_by_name_uses_french_labels() -> None:

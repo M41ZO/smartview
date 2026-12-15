@@ -16,7 +16,6 @@ retirées. La vue conserve ainsi la sélection et la position de défilement.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from html import escape
 
 from PySide6.QtCore import (
     QAbstractTableModel,
@@ -28,12 +27,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableView, QWidget
 
-from smartview.core.attributes import (
-    OLD_AGE_NOTE,
-    PREFAILURE_NOTE,
-    attribute_label,
-    describe_attribute,
-)
+from smartview.core.attributes import attribute_label
 from smartview.core.models import AttributeIssue, HealthStatus, SmartAttribute
 
 from .widgets import STATUS_STYLES, format_count, sentence, status_icon
@@ -64,23 +58,6 @@ def _keyed(attributes: Iterable[SmartAttribute]) -> dict[_Key, SmartAttribute]:
         seen[attr.id] = rank + 1
         result[(attr.id, rank)] = attr
     return result
-
-
-def attribute_tooltip(attr: SmartAttribute, reasons: Sequence[str] = ()) -> str:
-    """Infobulle de la colonne Attribut : nom, explication, type, raisons d'alerte.
-
-    En HTML : Qt fait passer à la ligne les infobulles en texte enrichi, pas
-    celles en texte brut (une longue explication serait sinon très large).
-    """
-    info = describe_attribute(attr)
-    parts = [f"<b>{escape(info.label, quote=False)}</b><br>"
-             f"<small>Nom smartctl : {escape(attr.name, quote=False)} · ID {attr.id}</small>",
-             f"<p>{escape(info.description, quote=False)}</p>"]
-    if attr.value is not None:  # ATA : pre-fail ou old-age (sans objet en NVMe)
-        parts.append(f"<p>{escape(PREFAILURE_NOTE if attr.prefailure else OLD_AGE_NOTE, quote=False)}</p>")
-    if reasons:
-        parts.append("<p><b>" + "<br>".join(escape(r, quote=False) for r in reasons) + "</b></p>")
-    return "<qt>" + "".join(parts) + "</qt>"
 
 
 def row_tint(status: HealthStatus) -> QColor:
@@ -157,8 +134,6 @@ class AttributesModel(QAbstractTableModel):
     @staticmethod
     def _tooltip(attr: SmartAttribute, col: int, issue: AttributeIssue | None) -> str | None:
         reasons = [sentence(r) for r in issue.reasons] if issue is not None else []
-        if col == COL_NAME:
-            return attribute_tooltip(attr, reasons)
         lines: list[str] = []
         if col == COL_RAW:
             lines.append(f"Valeur brute : {format_count(attr.raw_value)} (0x{attr.raw_value:012X})")

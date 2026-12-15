@@ -12,9 +12,8 @@ et Qt 6 (PySide6).
     [Température](#température)) ;
   - modèle, numéro de série, firmware, capacité, interface ;
   - heures de fonctionnement et nombre de démarrages ;
-  - tableau des attributs SMART, triable, avec les noms en français et une
-    explication de chaque attribut en infobulle ; les lignes qui expliquent
-    l'état sont surlignées.
+  - tableau des attributs SMART, triable, avec les noms en français ; les
+    lignes qui expliquent l'état sont surlignées.
 - Disques SATA HDD, SATA SSD et NVMe. Les disques derrière un adaptateur USB
   sont relus avec `-d sat` si nécessaire.
 - Rafraîchissement manuel (F5) ou automatique (1, 5, 15 ou 60 min), avec
@@ -188,17 +187,13 @@ n'est pas nulle sur des disques sains. Il reste affiché dans le tableau.
 ## Tableau des attributs
 
 Les attributs sont affichés avec un nom français, par exemple « Secteurs
-réalloués » pour `Reallocated_Sector_Ct`. Survolez le nom pour voir :
-- le nom smartctl d'origine et l'ID ;
-- ce que mesure l'attribut et comment lire sa valeur ;
-- son type : critique (*pre-fail*) ou d'usure (*old-age*) ;
-- la raison de l'alerte, si la ligne est surlignée.
+réalloués » pour `Reallocated_Sector_Ct`.
 
 La traduction s'appuie sur le **nom** que donne smartctl, et non sur l'ID : la
 signification d'un ID varie selon le constructeur, alors que smartctl nomme
 chaque attribut d'après sa base de disques. Un attribut absent de la table
-garde son nom smartctl, avec des espaces à la place des `_`. Les noms et
-explications se trouvent dans `smartview/core/attributes.py`.
+garde son nom smartctl, avec des espaces à la place des `_`. Les noms se
+trouvent dans `smartview/core/attributes.py`.
 
 ## Température
 
