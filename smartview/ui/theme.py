@@ -167,9 +167,16 @@ def system_theme(app: QApplication) -> Theme:
 
 
 def install(app: QApplication) -> None:
-    """Applique le thème du système et suit ses changements."""
+    """Applique le thème du système et suit ses changements.
+
+    À appeler au démarrage, AVANT de créer les fenêtres : sans cela, la
+    fenêtre garde la palette du système alors que les surfaces sont peintes
+    avec la palette de SmartView (texte illisible). Le thème est détecté
+    avant le passage au style Fusion, par simple précaution.
+    """
+    detected = system_theme(app)
     app.setStyle("Fusion")  # rendu identique partout, piloté par notre palette
-    apply(app, system_theme(app))
+    apply(app, detected)
     QGuiApplication.styleHints().colorSchemeChanged.connect(
         lambda scheme: apply(app, DARK if scheme == Qt.ColorScheme.Dark else LIGHT))
 

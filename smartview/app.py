@@ -39,6 +39,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from PySide6.QtWidgets import QApplication
 
+    from smartview.ui import theme
     from smartview.ui.main_window import MainWindow
     from smartview.ui.smart_service import SmartService
 
@@ -46,6 +47,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     app.setApplicationName("SmartView")
     app.setOrganizationName("smartview")
     app.setDesktopFileName("smartview")
+    theme.install(app)  # avant toute fenêtre : palette et surfaces cohérentes
 
     service = SmartService.create_demo() if args.demo else SmartService.create()
     window = MainWindow(service, demo=args.demo)
