@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import gc
 import os
+import sys
 from collections.abc import Iterator
 from importlib.resources import files
 from typing import TYPE_CHECKING
@@ -31,6 +33,30 @@ def qapp(tmp_path_factory: pytest.TempPathFactory) -> Iterator[QApplication]:
     app.setOrganizationName("smartview-tests")
     app.setApplicationName("SmartView-tests")
     yield app
+
+
+@pytest.fixture(autouse=True)
+def _qt_cleanup() -> Iterator[None]:
+    """Après chaque test Qt : détruire les objets à un moment sûr.
+
+    Sans cela, les objets Qt des tests précédents sont détruits au hasard du
+    ramasse-miettes, parfois au milieu d'une boucle d'événements.
+    """
+    yield
+    if "PySide6.QtWidgets" not in sys.modules:
+        return  # test du core : Qt jamais chargé
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None:
+        return
+    for widget in QApplication.topLevelWidgets():
+        widget.close()
+        widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def fixture_text(name: str) -> str:

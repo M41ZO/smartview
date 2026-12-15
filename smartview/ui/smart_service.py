@@ -74,10 +74,12 @@ class ProcessRunner(CommandRunner):
         proc = QProcess(self)
         proc.setProgram(argv[0])
         proc.setArguments(argv[1:])
-        # On capture le processus dans les lambdas : un signal tardif d'un
-        # processus annulé ne doit pas être confondu avec celui en cours.
-        proc.finished.connect(lambda code, status, p=proc: self._on_finished(p, code, status))
-        proc.errorOccurred.connect(lambda error, p=proc: self._on_error(p, error))
+        # Méthodes (et non lambdas) : pas de cycle de références Python, donc
+        # pas de destruction d'objets Qt au hasard du ramasse-miettes.
+        # sender() identifie le processus : un signal tardif d'un processus
+        # annulé n'est pas confondu avec celui en cours.
+        proc.finished.connect(self._on_finished)
+        proc.errorOccurred.connect(self._on_error)
         self._process = proc
         self._timed_out = False
         proc.start()
@@ -108,7 +110,10 @@ class ProcessRunner(CommandRunner):
             proc.kill()
             proc.waitForFinished(1000)
 
-    def _on_finished(self, proc: QProcess, code: int, status: QProcess.ExitStatus) -> None:
+    def _on_finished(self, code: int, status: QProcess.ExitStatus) -> None:
+        proc = self.sender()
+        if not isinstance(proc, QProcess):
+            return
         proc.deleteLater()
         if proc is not self._process:
             return
@@ -126,9 +131,11 @@ class ProcessRunner(CommandRunner):
             return
         self.finished.emit(code, stdout, stderr)
 
-    def _on_error(self, proc: QProcess, error: QProcess.ProcessError) -> None:
+    def _on_error(self, error: QProcess.ProcessError) -> None:
+        proc = self.sender()
         # Les autres erreurs (Crashed, …) sont suivies du signal finished.
-        if error != QProcess.ProcessError.FailedToStart or proc is not self._process:
+        if (not isinstance(proc, QProcess) or error != QProcess.ProcessError.FailedToStart
+                or proc is not self._process):
             return
         self._process = None
         self._timer.stop()
