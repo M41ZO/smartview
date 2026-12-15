@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from smartview.core.models import HealthAssessment, HealthStatus, SmartError, SmartReport
+from smartview.core.temperature import assess_temperature
 
 from .attributes_table import AttributesTable
 from .widgets import (
@@ -177,7 +178,7 @@ class DiskPage(QWidget):
 
     def set_report(self, report: SmartReport, assessment: HealthAssessment) -> None:
         self.health.set_assessment(assessment)
-        self.temperature.set_temperature(report.temperature_c)
+        self.temperature.set_assessment(assess_temperature(report))
         values = {
             "model": report.model, "serial": report.serial, "firmware": report.firmware,
             "capacity": format_capacity(report.capacity_bytes),

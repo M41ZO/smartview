@@ -14,7 +14,15 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from smartview.core.models import HealthAssessment, HealthStatus, SmartError, SmartErrorKind
+from smartview.core.models import (
+    HealthAssessment,
+    HealthStatus,
+    SmartError,
+    SmartErrorKind,
+    TemperatureAssessment,
+    TemperatureLevel,
+)
+from smartview.core.temperature import temperature_ranges
 
 NO_VALUE = "—"
 
@@ -231,14 +239,62 @@ class MessageBar(QFrame):
         self.hide()
 
 
+TEMPERATURE_LABELS: dict[TemperatureLevel, str] = {
+    TemperatureLevel.NORMAL: "Normale",
+    TemperatureLevel.WARM: "Chaude",
+    TemperatureLevel.HOT: "Trop chaude",
+}
+
+# Couleurs reprises des états de santé ; « normale » garde le fond du thème
+# (un fond bleu se confondrait avec l'état « Bon »).
+TEMPERATURE_STYLES: dict[TemperatureLevel, StatusStyle] = {
+    TemperatureLevel.WARM: STATUS_STYLES[HealthStatus.CAUTION],
+    TemperatureLevel.HOT: STATUS_STYLES[HealthStatus.BAD],
+}
+
+
+def temperature_tooltip(assessment: TemperatureAssessment) -> str:
+    """Plages appliquées, sous forme de liste lisible."""
+    ranges = temperature_ranges(assessment.thresholds)
+    lines = [f"Seuils pour un {assessment.profile} :"]
+    lines += [f"• {TEMPERATURE_LABELS[level]} : {text}" for level, text in ranges.items()]
+    lines.append("Indication seulement : la température ne change pas l'état de santé.")
+    return "\n".join(lines)
+
+
 class TemperatureDisplay(_Tile):
-    """Température actuelle en grand, sur le fond neutre du thème."""
+    """Température actuelle en grand ; fond jaune (chaude) ou rouge (trop chaude)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("Température", parent)
-        self.set_temperature(None)
+        self.setObjectName("temperatureDisplay")
+        self._level = TemperatureLevel.UNKNOWN
+        self.set_assessment(None)
 
-    def set_temperature(self, celsius: int | None) -> None:
-        text = format_temperature(celsius)
+    @property
+    def level(self) -> TemperatureLevel:
+        return self._level
+
+    def set_assessment(self, assessment: TemperatureAssessment | None) -> None:
+        """None : aucune donnée (disque non encore lu)."""
+        level = assessment.level if assessment else TemperatureLevel.UNKNOWN
+        self._level = level
+        text = format_temperature(assessment.celsius if assessment else None)
         self.value_label.setText(text)
-        self.setAccessibleName(f"Température : {text}")
+
+        label = TEMPERATURE_LABELS.get(level, "")
+        shown = level in TEMPERATURE_STYLES  # le niveau n'est écrit que s'il alerte
+        self.detail_label.setText(label if shown else "")
+        self.detail_label.setVisible(shown)
+        self.setToolTip(temperature_tooltip(assessment) if assessment else "")
+        self.setAccessibleName(f"Température : {text}" + (f", {label.lower()}" if label else ""))
+
+        style = TEMPERATURE_STYLES.get(level)
+        if style is None:
+            self.setStyleSheet("")  # fond neutre du thème
+        else:
+            self.setStyleSheet(
+                f"#temperatureDisplay {{ background-color: {style.background};"
+                f" border-radius: 6px; border: none; }}"
+                f"#temperatureDisplay QLabel {{ color: {style.foreground};"
+                f" background: transparent; }}")

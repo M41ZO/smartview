@@ -73,3 +73,14 @@ def test_readme_documents_group_rule_requirements() -> None:
     assert "déconnectez-vous puis reconnectez-vous" in text
     assert "install --group" in text
     assert "apt install smartmontools" in text
+
+
+def test_readme_temperature_ranges_match_core() -> None:
+    from smartview.core.models import TemperatureLevel
+    from smartview.core.temperature import HDD_THRESHOLDS, SSD_THRESHOLDS, temperature_ranges
+
+    labels = {TemperatureLevel.NORMAL: "Normale", TemperatureLevel.WARM: "Chaude",
+              TemperatureLevel.HOT: "Trop chaude"}
+    for thresholds in (HDD_THRESHOLDS, SSD_THRESHOLDS):
+        for level, text in temperature_ranges(thresholds).items():
+            assert f"- {labels[level]} : {text}" in README

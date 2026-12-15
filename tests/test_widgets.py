@@ -2,7 +2,16 @@ from __future__ import annotations
 
 import pytest
 
-from smartview.core.models import HealthAssessment, HealthStatus
+from smartview.core.models import (
+    Disk,
+    DriveKind,
+    HealthAssessment,
+    HealthStatus,
+    SmartReport,
+    TemperatureAssessment,
+    TemperatureLevel,
+)
+from smartview.core.temperature import assess_temperature
 from smartview.ui.widgets import (
     NO_VALUE,
     STATUS_STYLES,
@@ -96,12 +105,62 @@ def test_health_indicator_can_go_back_to_good() -> None:
 
 # --- Température et pastille ------------------------------------------------------
 
-def test_temperature_display() -> None:
+def temp(kind: DriveKind, celsius: int | None) -> TemperatureAssessment:
+    report = SmartReport(disk=Disk("/dev/sda", "sat"), kind=kind, temperature_c=celsius)
+    return assess_temperature(report)
+
+
+def test_temperature_display_without_data() -> None:
     widget = TemperatureDisplay()
     assert widget.value_label.text() == NO_VALUE
-    widget.set_temperature(27)
-    assert widget.value_label.text() == "27 °C"
-    assert widget.accessibleName() == "Température : 27 °C"
+    assert widget.level is TemperatureLevel.UNKNOWN
+    assert widget.styleSheet() == "" and widget.toolTip() == ""
+
+
+def test_temperature_normal_keeps_theme_background() -> None:
+    widget = TemperatureDisplay()
+    widget.set_assessment(temp(DriveKind.SSD, 27))
+    assert widget.value_label.text() == format_temperature(27)
+    assert widget.level is TemperatureLevel.NORMAL
+    assert widget.styleSheet() == ""
+    assert widget.detail_label.isHidden()
+    assert widget.accessibleName() == f"Température : {format_temperature(27)}, normale"
+
+
+@pytest.mark.parametrize("kind, celsius, level, label, status", [
+    (DriveKind.SSD, 65, TemperatureLevel.WARM, "Chaude", HealthStatus.CAUTION),
+    (DriveKind.SSD, 72, TemperatureLevel.HOT, "Trop chaude", HealthStatus.BAD),
+    (DriveKind.HDD, 50, TemperatureLevel.WARM, "Chaude", HealthStatus.CAUTION),
+    (DriveKind.HDD, 55, TemperatureLevel.HOT, "Trop chaude", HealthStatus.BAD),
+])
+def test_temperature_alert_colors_and_label(kind: DriveKind, celsius: int,
+                                            level: TemperatureLevel, label: str,
+                                            status: HealthStatus) -> None:
+    widget = TemperatureDisplay()
+    widget.set_assessment(temp(kind, celsius))
+    assert widget.level is level
+    assert widget.detail_label.text() == label and not widget.detail_label.isHidden()
+    assert STATUS_STYLES[status].background in widget.styleSheet()
+    assert widget.accessibleName().endswith(label.lower())
+
+
+def test_temperature_back_to_normal_clears_color() -> None:
+    widget = TemperatureDisplay()
+    widget.set_assessment(temp(DriveKind.SSD, 72))
+    widget.set_assessment(temp(DriveKind.SSD, 40))
+    assert widget.styleSheet() == "" and widget.detail_label.isHidden()
+
+
+def test_temperature_tooltip_lists_readable_ranges() -> None:
+    widget = TemperatureDisplay()
+    widget.set_assessment(temp(DriveKind.HDD, 30))
+    assert widget.toolTip().splitlines() == [
+        "Seuils pour un disque dur :",
+        "• Normale : moins de 45 °C",
+        "• Chaude : de 45 à 54 °C",
+        "• Trop chaude : 55 °C et plus",
+        "Indication seulement : la température ne change pas l'état de santé.",
+    ]
 
 
 def test_status_icon_has_status_color() -> None:

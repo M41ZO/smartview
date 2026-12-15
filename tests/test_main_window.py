@@ -242,3 +242,16 @@ def test_health_tile_width_does_not_depend_on_reasons(make_window) -> None:  # t
     refresh_and_wait(window)
     widths = {window.pages[p].health.width() for p in ("/dev/sda", "/dev/sdc")}
     assert len(widths) == 1
+
+
+def test_hot_demo_disk_colors_temperature_not_health(make_window) -> None:  # type: ignore[no-untyped-def]
+    from smartview.core.models import TemperatureLevel
+
+    window = make_window(DemoRunner(delay_ms=1), smartctl="smartctl", demo=True)
+    refresh_and_wait(window)
+    hot, normal = window.pages["/dev/sdg"], window.pages["/dev/sda"]
+    assert hot.temperature.level is TemperatureLevel.HOT
+    assert hot.health.status is HealthStatus.GOOD  # aucun effet sur l'état
+    assert normal.temperature.level is TemperatureLevel.NORMAL
+    # Boutons de disques inchangés : la pastille reste celle de la santé.
+    assert window.selector.button("/dev/sdg").text().startswith("Bon")

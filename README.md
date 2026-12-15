@@ -8,7 +8,8 @@ et Qt 6 (PySide6).
 - Pour chaque disque :
   - état global (**Bon**, **Attention**, **Mauvais** ou **Inconnu**) avec ses
     raisons ;
-  - température ;
+  - température, sur fond jaune ou rouge si elle est élevée (voir
+    [Température](#température)) ;
   - modèle, numéro de série, firmware, capacité, interface ;
   - heures de fonctionnement et nombre de démarrages ;
   - tableau des attributs SMART, triable, où les lignes qui expliquent
@@ -183,8 +184,28 @@ L'attribut 188 (*Command Timeout*) est volontairement exclu. Sa valeur brute
 est un compteur cumulatif dont le format varie selon le constructeur, et elle
 n'est pas nulle sur des disques sains. Il reste affiché dans le tableau.
 
-La température est affichée telle que smartctl la fournit. Elle n'influence
-pas l'état.
+## Température
+
+La tuile *Température* change de couleur selon le type de disque. C'est une
+indication seulement : **la température ne change jamais l'état de santé**.
+
+**Disque dur (HDD)**
+- Normale : moins de 45 °C (fond habituel)
+- Chaude : de 45 à 54 °C (fond jaune)
+- Trop chaude : 55 °C et plus (fond rouge)
+
+**SSD (SATA ou NVMe)**
+- Normale : moins de 60 °C (fond habituel)
+- Chaude : de 60 à 69 °C (fond jaune)
+- Trop chaude : 70 °C et plus (fond rouge)
+
+**Type inconnu** : mêmes plages que le disque dur, les plus prudentes.
+
+Le niveau (« Chaude », « Trop chaude ») est aussi écrit sous la valeur, et
+l'infobulle rappelle les plages appliquées. Ces seuils sont choisis d'après
+les plages de fonctionnement courantes, et non d'après les données du
+constructeur. Pour les modifier, éditez `TEMPERATURE_THRESHOLDS` dans
+`smartview/core/temperature.py`.
 
 ## Dépannage
 
