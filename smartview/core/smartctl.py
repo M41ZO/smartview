@@ -147,6 +147,8 @@ def _raise_if_fatal(status: SmartctlExit, messages: tuple[str, ...]) -> None:
         raise SmartError(SmartErrorKind.USB_BRIDGE_UNKNOWN, text)
     if "unable to detect device type" in low or "please specify device type" in low:
         raise SmartError(SmartErrorKind.UNKNOWN_DEVICE_TYPE, text)
+    if "no such device" in low or "no such file or directory" in low:
+        raise SmartError(SmartErrorKind.DEVICE_NOT_FOUND, text)
     raise SmartError(SmartErrorKind.DEVICE_OPEN_FAILED, text)
 
 

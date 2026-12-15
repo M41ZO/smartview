@@ -224,3 +224,11 @@ def test_nvme_attribute_ids_follow_spec_order() -> None:
     assert nvme_attribute_id("critical_warning") == 1
     assert nvme_attribute_id("percentage_used") == 5
     assert nvme_attribute_id("media_errors") == 14
+
+
+def test_missing_disk_is_device_not_found() -> None:
+    # Vraie sortie : smartctl -a --json -d sat /dev/sdz (disque absent).
+    with pytest.raises(SmartError) as exc:
+        parse_report(Disk("/dev/sdz", "sat"), fixture_text("error_device_not_found.json"), 2)
+    assert exc.value.kind is SmartErrorKind.DEVICE_NOT_FOUND
+    assert retry_device_type(exc.value, "sat") is None

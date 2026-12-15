@@ -75,6 +75,7 @@ class SmartErrorKind(Enum):
     PERMISSION_DENIED = "permission_denied"  # smartctl lancé sans les droits root
     USB_BRIDGE_UNKNOWN = "usb_bridge_unknown"
     UNKNOWN_DEVICE_TYPE = "unknown_device_type"
+    DEVICE_NOT_FOUND = "device_not_found"    # disque disparu (débranché, renommé)
     DEVICE_OPEN_FAILED = "device_open_failed"
     INVALID_OUTPUT = "invalid_output"        # pas de JSON exploitable
     HELPER_REFUSED = "helper_refused"        # smartview-helper a rejeté les arguments
