@@ -90,7 +90,12 @@ def test_caution_raw_attributes(attr_id: int) -> None:
 
 
 def test_caution_list_contains_requested_ids() -> None:
-    assert {5, 187, 188, 196, 197, 198} <= set(CAUTION_RAW_ATTRIBUTES)
+    assert {5, 187, 196, 197, 198} <= set(CAUTION_RAW_ATTRIBUTES)
+    assert 188 not in CAUTION_RAW_ATTRIBUTES  # compteur constructeur, non fiable
+
+
+def test_command_timeout_does_not_affect_status() -> None:
+    assert assess(with_attr(HEALTHY_ATA, attr(188, raw=318))).status is HealthStatus.GOOD
 
 
 def test_caution_attribute_with_zero_raw_is_good() -> None:
@@ -178,17 +183,22 @@ def real(name: str) -> SmartReport:
     return parse_report(SDA, data, json.loads(data)["smartctl"]["exit_status"])
 
 
-def test_real_sata_ssd_is_caution_only_because_of_188() -> None:
-    # Disque sain, mais Command_Timeout (188) brut = 318 : règle volontaire.
-    result = assess(real("sata.json"))
-    assert result.status is HealthStatus.CAUTION
-    assert result.reasons == ("timeouts de commande : 318",)
+def test_real_sata_ssd_is_good() -> None:
+    report = real("sata.json")
+    result = assess(report)
+    assert result.status is HealthStatus.GOOD
+    assert result.reasons == ()
+    # Command_Timeout (188) brut = 318 : toujours présent dans le tableau.
+    timeout = next(a for a in report.attributes if a.id == 188)
+    assert timeout.raw_value == 318
 
 
-def test_real_sata_ssd_without_188_rule_is_good(monkeypatch: pytest.MonkeyPatch) -> None:
-    rules = {k: v for k, v in CAUTION_RAW_ATTRIBUTES.items() if k != 188}
-    monkeypatch.setattr("smartview.core.health.CAUTION_RAW_ATTRIBUTES", rules)
-    assert assess(real("sata.json")).status is HealthStatus.GOOD
+def test_real_sata_ssd_has_no_caution_false_positive() -> None:
+    # Les attributs surveillés présents sur ce disque sont tous à 0 en brut.
+    attrs = {a.id: a for a in real("sata.json").attributes}
+    present = set(CAUTION_RAW_ATTRIBUTES) & set(attrs)
+    assert present == {5, 187, 198}  # 196 et 197 absents de ce SSD
+    assert all(attrs[i].raw_value == 0 for i in present)
 
 
 def test_reallocated_sectors_is_caution() -> None:

@@ -6,10 +6,12 @@ from .models import HealthAssessment, HealthStatus, SmartctlExit, SmartReport
 
 # Attributs ATA dont une valeur brute non nulle déclenche « Attention ».
 # Ajouter ou retirer un identifiant ici suffit à changer la règle.
+# 188 (Command_Timeout) est volontairement exclu : son brut est un compteur
+# cumulatif dont le format varie selon le constructeur (non nul sur des
+# disques sains). Il reste affiché dans le tableau.
 CAUTION_RAW_ATTRIBUTES: dict[int, str] = {
     5: "secteurs réalloués",
     187: "erreurs non corrigibles signalées",
-    188: "timeouts de commande",
     196: "événements de réallocation",
     197: "secteurs en attente de réallocation",
     198: "secteurs non corrigibles hors ligne",
