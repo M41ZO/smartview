@@ -108,8 +108,16 @@ def destdir(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def run(destdir: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    env = {**os.environ, "SMARTVIEW_DESTDIR": str(destdir)}
+def run(destdir: Path, *args: str, package_owned: bool = False) -> subprocess.CompletedProcess[str]:
+    """Lance le script en root simulé, avec un faux dpkg-query contrôlé par le test
+    (le résultat ne dépend donc pas des paquets installés sur la machine)."""
+    fake_bin = destdir / "fake-bin"
+    fake_bin.mkdir(exist_ok=True)
+    fake = fake_bin / "dpkg-query"
+    fake.write_text(f"#!/bin/sh\nexit {0 if package_owned else 1}\n")
+    fake.chmod(0o755)
+    env = {**os.environ, "SMARTVIEW_DESTDIR": str(destdir),
+           "PATH": f"{fake_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}"}
     return subprocess.run(["unshare", "-r", str(SCRIPT), *args], capture_output=True,
                           text=True, env=env, timeout=60)
 
@@ -171,3 +179,24 @@ def test_status_works_without_root() -> None:
     result = subprocess.run([str(SCRIPT), "status"], capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     assert "groupe smartview" in result.stdout
+
+
+
+@needs_userns
+def test_package_owned_files_are_left_alone(destdir: Path) -> None:
+    # Paquet Debian installé : le script ne gère que le groupe et la règle.
+    result = run(destdir, "install", "--group", package_owned=True)
+    assert result.returncode == 0, result.stderr
+    assert "fournis par le paquet" in result.stdout
+    assert not (destdir / HELPER).exists() and not (destdir / POLICY).exists()
+    assert (destdir / RULE).is_file() and len(group_lines(destdir)) == 1
+
+    # Fichiers « du paquet » présents : uninstall ne doit pas les supprimer.
+    for path in (HELPER, POLICY):
+        (destdir / path).parent.mkdir(parents=True, exist_ok=True)
+        (destdir / path).write_text("fichier du paquet")
+    result = run(destdir, "uninstall", package_owned=True)
+    assert result.returncode == 0, result.stderr
+    assert "apt remove smartview" in result.stdout
+    assert (destdir / HELPER).exists() and (destdir / POLICY).exists()
+    assert not (destdir / RULE).exists() and group_lines(destdir) == []

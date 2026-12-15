@@ -7,6 +7,10 @@
 #   sudo ./polkit/smartview-polkit.sh uninstall          # retire tout, y compris règle et groupe
 #   ./polkit/smartview-polkit.sh status
 #
+# Si SmartView est installé par son paquet Debian, le helper et l'action
+# polkit appartiennent au paquet : le script n'y touche pas et ne gère que le
+# groupe et la règle (install --group / uninstall).
+#
 # Toutes les commandes sont idempotentes. SMARTVIEW_DESTDIR (vide par défaut)
 # installe dans une arborescence alternative : réservé aux tests et à
 # l'empaquetage.
@@ -37,6 +41,11 @@ group_entry() {
 
 group_exists() { [[ -n $(group_entry) ]]; }
 
+# Vrai si le fichier (chemin réel, sans SMARTVIEW_DESTDIR) appartient à un paquet.
+owned_by_package() {
+    command -v dpkg-query > /dev/null && dpkg-query -S "${1#"$DESTDIR"}" > /dev/null 2>&1
+}
+
 status() {
     for f in "$HELPER" "$POLICY" "$RULES"; do
         if [[ -e $f ]]; then ls -l "$f"; else echo "absent : $f"; fi
@@ -49,6 +58,10 @@ status() {
 }
 
 install_base() {
+    if owned_by_package "$HELPER"; then
+        echo "Helper et action polkit fournis par le paquet smartview : inchangés."
+        return
+    fi
     [[ -x /usr/bin/python3 ]] || die "/usr/bin/python3 est requis par le helper"
     [[ -x /usr/sbin/smartctl || -x /usr/bin/smartctl ]] \
         || die "smartctl introuvable : sudo apt install smartmontools"
@@ -93,10 +106,16 @@ case "${1:-} ${2:-}" in
         echo "n'est prise en compte qu'à l'ouverture de session)."
         ;;
     "uninstall ")
-        rm -f -- "$HELPER" "$POLICY" "$RULES"
-        rmdir --ignore-fail-on-non-empty -- "$HELPER_DIR" 2>/dev/null || true
+        rm -f -- "$RULES"
         if group_exists; then groupdel "${group_opts[@]}" "$GROUP"; fi
-        echo "Désinstallé (helper, action polkit, règle et groupe $GROUP)."
+        if owned_by_package "$HELPER"; then
+            echo "Règle et groupe $GROUP retirés ; helper et action polkit laissés au paquet"
+            echo "smartview (désinstallez-le avec : sudo apt remove smartview)."
+        else
+            rm -f -- "$HELPER" "$POLICY"
+            rmdir --ignore-fail-on-non-empty -- "$HELPER_DIR" 2>/dev/null || true
+            echo "Désinstallé (helper, action polkit, règle et groupe $GROUP)."
+        fi
         ;;
     *)
         die "usage : $0 install [--group] | uninstall | status"
