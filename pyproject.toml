@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Affichage de l'état SMART des disques (smartctl) pour KDE et GNOME"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "smartview/fonts/OFL.txt"]
 dependencies = ["PySide6>=6.5"]
 
 [project.optional-dependencies]
