@@ -96,7 +96,7 @@ def test_neu_button_focus_ring_uses_accent(monkeypatch: pytest.MonkeyPatch) -> N
     button = NeuButton()
     button.setText("Rafraîchir")
     plain = render(button)
-    monkeypatch.setattr(button, "hasFocus", lambda: True)  # focus clavier simulé
+    monkeypatch.setattr(button, "shows_focus_ring", lambda: True)  # focus clavier simulé
     focused = render(button)
     accent = QColor(LIGHT.accent)
     y = focused.height() // 2
@@ -305,3 +305,24 @@ def test_refresh_arrow_does_not_spin_when_disabled() -> None:
     process_events(button.SPIN_DURATION_MS // 3)
     assert button.arrow_angle == 0.0
 
+
+
+@pytest.mark.parametrize("reason, ring", [
+    ("TabFocusReason", True), ("BacktabFocusReason", True), ("ShortcutFocusReason", True),
+    ("ActiveWindowFocusReason", False), ("MouseFocusReason", False), ("OtherFocusReason", False),
+])
+def test_focus_ring_only_for_keyboard_focus(reason: str, ring: bool) -> None:
+    # Régression : à l'ouverture de la fenêtre, le premier bouton recevait le
+    # focus (ActiveWindowFocusReason) et affichait un anneau en permanence.
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFocusEvent
+    from PySide6.QtCore import QEvent
+
+    button = NeuButton()
+    button.setText("Rafraîchir")
+    render(button)
+    focus_reason = getattr(Qt.FocusReason, reason)
+    QApplication.sendEvent(button, QFocusEvent(QEvent.Type.FocusIn, focus_reason))
+    assert button._keyboard_focus is ring
+    QApplication.sendEvent(button, QFocusEvent(QEvent.Type.FocusOut, focus_reason))
+    assert button._keyboard_focus is False

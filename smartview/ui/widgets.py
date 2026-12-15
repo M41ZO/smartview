@@ -24,6 +24,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QColor,
     QEnterEvent,
+    QFocusEvent,
     QFont,
     QFontDatabase,
     QFontMetrics,
@@ -417,6 +418,7 @@ class NeuButton(QToolButton):
         notifier().changed.connect(self.update)
         self.hover = HoverAnimator(self)
         self.hover.changed.connect(self.update)
+        self._keyboard_focus = False
 
     def enterEvent(self, event: QEnterEvent) -> None:  # noqa: N802 (API Qt)
         super().enterEvent(event)
@@ -425,6 +427,25 @@ class NeuButton(QToolButton):
     def leaveEvent(self, event: QEvent) -> None:  # noqa: N802 (API Qt)
         super().leaveEvent(event)
         self.hover.set_hovered(False)
+
+    # Anneau de focus seulement pour un focus venu du clavier : à l'ouverture
+    # d'une fenêtre, Qt donne le focus au premier bouton (ActiveWindowFocusReason),
+    # ce qui ne doit pas afficher d'anneau.
+    KEYBOARD_REASONS = (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason,
+                        Qt.FocusReason.ShortcutFocusReason)
+
+    def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (API Qt)
+        super().focusInEvent(event)
+        self._keyboard_focus = event.reason() in self.KEYBOARD_REASONS
+        self.update()
+
+    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (API Qt)
+        super().focusOutEvent(event)
+        self._keyboard_focus = False
+        self.update()
+
+    def shows_focus_ring(self) -> bool:
+        return self.hasFocus() and self._keyboard_focus
 
     def face(self) -> QRectF:
         return QRectF(self.rect()).adjusted(SHADOW_MARGIN, SHADOW_MARGIN,
@@ -455,7 +476,7 @@ class NeuButton(QToolButton):
         if self.isEnabled():
             paint_surface(painter, self, self.RADIUS, inset=self.is_pressed())
             paint_hover(painter, face, self.RADIUS, self.hover.progress)
-        if self.hasFocus():
+        if self.shows_focus_ring():
             painter.setPen(QPen(QColor(theme.accent), 1.5))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(face.adjusted(1, 1, -1, -1), self.RADIUS, self.RADIUS)
