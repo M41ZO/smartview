@@ -24,11 +24,7 @@ et Qt 6 (PySide6).
 - Style néomorphique (surfaces en relief ou en creux), en thème clair ou
   sombre selon le réglage du système, y compris s'il change pendant
   l'exécution.
-- Titre « SmartView » en haut à droite, dans la police **Avestrava** si elle
-  est installée sur le système. Cette police est sous licence « usage
-  personnel » : elle n'est **pas** fournie avec SmartView. Pour l'utiliser,
-  copiez son fichier `.ttf` dans `~/.local/share/fonts/`, puis lancez
-  `fc-cache -f`. Sans elle, le titre utilise la police par défaut, en gras.
+- Titre « SmartView » en haut à droite.
 
 ## Installation (Debian / Ubuntu)
 

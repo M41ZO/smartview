@@ -440,10 +440,9 @@ class NeuButton(QToolButton):
                          self.text())
 
 
-# Polices du titre, par ordre de préférence. Avestrava est sous licence « usage
-# personnel » : elle n'est PAS livrée avec SmartView et n'est utilisée que si
-# elle est installée sur le système ; sinon, police par défaut en gras.
-TITLE_FONT_FAMILIES = ("Avestrava Regular Personal Use Only", "Avestrava")
+# Polices du titre, par ordre de préférence (police libre à choisir) ; si
+# aucune n'est disponible, police par défaut en gras.
+TITLE_FONT_FAMILIES: tuple[str, ...] = ()
 
 
 def title_font(base: QFont, point_size: float = 30) -> QFont:
@@ -452,7 +451,7 @@ def title_font(base: QFont, point_size: float = 30) -> QFont:
     family = next((f for f in TITLE_FONT_FAMILIES if f in available), None)
     if family is not None:
         font.setFamily(family)
-        font.setBold(False)  # police dessinée en une seule graisse : pas de faux gras
+        font.setBold(False)
     else:
         font.setBold(True)
     font.setPointSizeF(point_size)

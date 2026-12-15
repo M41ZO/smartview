@@ -8,7 +8,7 @@ dist/
 .pytest_cache/
 .mypy_cache/
 
-# Polices : jamais dans le dépôt (licences souvent restrictives, ex. Avestrava)
+# Polices : jamais dans le dépôt sans licence vérifiée
 *.ttf
 *.otf
 *.woff

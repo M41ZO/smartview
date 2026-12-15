@@ -243,16 +243,16 @@ def test_colored_value_is_drawn_in_full_color_not_faded() -> None:
 
 # --- Titre de l'application ------------------------------------------------------
 
-def test_title_uses_avestrava_when_installed(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_title_uses_preferred_family_when_available(monkeypatch: pytest.MonkeyPatch) -> None:
     from PySide6.QtGui import QFont
 
     from smartview.ui import widgets
 
+    monkeypatch.setattr(widgets, "TITLE_FONT_FAMILIES", ("Police Titre", "Autre"))
     monkeypatch.setattr(widgets.QFontDatabase, "families",
-                        staticmethod(lambda *a: ["DejaVu Sans", "Avestrava Regular Personal Use Only"]))
+                        staticmethod(lambda *a: ["DejaVu Sans", "Autre", "Police Titre"]))
     font = widgets.title_font(QFont())
-    assert font.family() == "Avestrava Regular Personal Use Only"
-    assert not font.bold()  # une seule graisse dessinée : pas de faux gras
+    assert font.family() == "Police Titre"  # ordre de préférence respecté
 
 
 def test_title_falls_back_to_bold_default_font(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -284,7 +284,7 @@ def test_title_sits_at_the_right_of_the_top_bar() -> None:
 
 
 def test_no_font_file_is_tracked_in_the_repository() -> None:
-    # Avestrava est sous licence « usage personnel » : jamais dans le dépôt.
+    # Aucun fichier de police suivi par git (licences à vérifier au cas par cas).
     import subprocess
     from pathlib import Path
 
