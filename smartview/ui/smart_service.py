@@ -257,10 +257,6 @@ class SmartService(QObject):
     def busy(self) -> bool:
         return self._busy
 
-    @property
-    def uses_helper(self) -> bool:
-        return self._helper is not None
-
     def refresh(self) -> bool:
         """Lance un scan puis la lecture de chaque disque. False si déjà en cours."""
         if self._busy:

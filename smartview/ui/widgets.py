@@ -115,15 +115,14 @@ def describe_error(error: SmartError) -> str:
 @dataclass(frozen=True)
 class StatusStyle:
     label: str
-    background: str
-    foreground: str
+    background: str  # pastilles, fonds des lignes surlignées
 
 
 STATUS_STYLES: dict[HealthStatus, StatusStyle] = {
-    HealthStatus.GOOD: StatusStyle("Bon", "#1f6fc5", "#ffffff"),
-    HealthStatus.CAUTION: StatusStyle("Attention", "#f2c230", "#1a1a1a"),
-    HealthStatus.BAD: StatusStyle("Mauvais", "#c62828", "#ffffff"),
-    HealthStatus.UNKNOWN: StatusStyle("Inconnu", "#6b7280", "#ffffff"),
+    HealthStatus.GOOD: StatusStyle("Bon", "#1f6fc5"),
+    HealthStatus.CAUTION: StatusStyle("Attention", "#f2c230"),
+    HealthStatus.BAD: StatusStyle("Mauvais", "#c62828"),
+    HealthStatus.UNKNOWN: StatusStyle("Inconnu", "#6b7280"),
 }
 
 

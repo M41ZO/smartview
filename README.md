@@ -249,21 +249,25 @@ message d'erreur. Il réapparaît s'il est rebranché.
 
 ```
 smartview/
-  core/            # sans Qt : testable seul
-    models.py      # dataclasses (Disk, SmartReport, SmartAttribute…), code de retour
-    smartctl.py    # commandes, parsing JSON (ATA et NVMe), classification des erreurs
-    health.py      # état Bon / Attention / Mauvais / Inconnu et attributs en cause
+  core/              # sans Qt : testable seul
+    models.py        # dataclasses (Disk, SmartReport, SmartAttribute…), code de retour
+    smartctl.py      # commandes, parsing JSON (ATA, NVMe, USB), classification des erreurs
+    health.py        # état Bon / Attention / Mauvais / Inconnu et attributs en cause
+    temperature.py   # niveau de température (seuils HDD / SSD)
+    attributes.py    # noms français des attributs
   ui/
-    smart_service.py    # QProcess asynchrone, file d'attente, mode démo
-    widgets.py          # indicateur d'état, température, bandeaux
+    theme.py         # palettes clair / sombre, surfaces néomorphiques, survol, polices
+    smart_service.py # QProcess asynchrone, file d'attente, mode démo
+    widgets.py       # cartes, bandeaux, boutons, liste, titre
     attributes_table.py # modèle Qt + tri (QSortFilterProxyModel)
-    disk_tab.py         # boutons de disques, page d'un disque
-    main_window.py      # fenêtre, rafraîchissement automatique
-  demo_data/       # vraies sorties de smartctl --json (mode démo et tests)
-  app.py           # point d'entrée, --demo, refus du root
-polkit/            # smartview-helper, action et règle polkit, script d'installation
-data/              # smartview.desktop
-tools/             # derive_fixtures.py
+    disk_tab.py      # boutons de disques, page d'un disque
+    main_window.py   # fenêtre, rafraîchissement automatique, thème
+  demo_data/         # vraies sorties de smartctl --json (+ cas dérivés) : démo et tests
+  fonts/             # UnifrakturMaguntia (SIL OFL 1.1) et sa licence
+  app.py             # point d'entrée, --demo, refus du root
+polkit/              # smartview-helper, action et règle polkit, script d'installation
+data/                # smartview.desktop, titre en PNG transparent
+tools/               # derive_fixtures.py, render_title.py
 tests/
 ```
 
