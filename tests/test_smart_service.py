@@ -81,7 +81,7 @@ def test_disks_are_read_one_at_a_time() -> None:
     wait_until(lambda: not service.busy)
     assert runner.overlaps == 0
     # Un appel par commande, dans l'ordre : scan, puis chaque disque.
-    assert runner.commands[0][-1] == "--json" and "--scan-open" in runner.commands[0]
+    assert "--scan-open" in runner.commands[0] and "/dev/" not in " ".join(runner.commands[0])
     assert len(runner.commands) == 1 + len(rec.disks) + 1  # +1 : nouvelle tentative USB
 
 

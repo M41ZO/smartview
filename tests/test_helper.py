@@ -48,6 +48,10 @@ def test_whitelist_and_regex_match_core() -> None:
     assert helper.DEVICE_PATH_RE.pattern == smartctl.DEVICE_PATH_RE.pattern
 
 
+def test_scan_arguments_match_core() -> None:
+    assert tuple(helper.SCAN_ARGUMENTS) == smartctl.SCAN_ARGUMENTS
+
+
 def test_helper_is_executable_with_isolated_python() -> None:
     assert HELPER.read_text().splitlines()[0] == "#!/usr/bin/python3 -I"
     assert HELPER.stat().st_mode & stat.S_IXUSR
@@ -62,7 +66,7 @@ def test_helper_imports_only_stdlib() -> None:
 # --- Arguments acceptés ----------------------------------------------------------------
 
 @pytest.mark.parametrize("args, expected", [
-    (["scan"], ["--scan-open", "--json"]),
+    (["scan"], ["--scan-open", "--json", "-d", "ata", "-d", "scsi", "-d", "nvme"]),
     (["report", "/dev/sda"], ["-a", "--json", "/dev/sda"]),
     (["report", "/dev/sda", "sat"], ["-a", "--json", "-d", "sat", "/dev/sda"]),
     (["report", "/dev/nvme0", "nvme"], ["-a", "--json", "-d", "nvme", "/dev/nvme0"]),
@@ -168,7 +172,7 @@ def test_scan_execs_scan_open() -> None:
     result = run_helper("scan")
     assert result.returncode == 0
     data = json.loads(result.stdout)
-    assert data["smartctl"]["argv"] == ["smartctl", "--scan-open", "--json"]
+    assert data["smartctl"]["argv"] == ["smartctl", *["--scan-open", "--json", "-d", "ata", "-d", "scsi", "-d", "nvme"]]
     smartctl.parse_scan(result.stdout, result.returncode, result.stderr)
 
 

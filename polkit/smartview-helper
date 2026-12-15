@@ -4,7 +4,7 @@
 Seules deux commandes sont acceptées :
 
     smartview-helper scan
-        -> smartctl --scan-open --json
+        -> smartctl --scan-open --json -d ata -d scsi -d nvme
     smartview-helper report /dev/<disque> [<type>]
         -> smartctl -a --json [-d <type>] /dev/<disque>
 
@@ -36,6 +36,9 @@ ALLOWED_DEVICE_TYPES = frozenset({
     "usbcypress", "usbjmicron", "usbprolific", "usbsunplus",
     "sntasmedia", "sntjmicron", "sntrealtek",
 })
+
+# -d explicites : sans eux, smartctl 7.4 exclut les disques USB du scan.
+SCAN_ARGUMENTS = ("--scan-open", "--json", "-d", "ata", "-d", "scsi", "-d", "nvme")
 
 # LC_ALL=C : messages de smartctl en anglais, tels que SmartView les reconnaît.
 SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
@@ -78,7 +81,7 @@ def build_arguments(args):
         if arg.startswith("-"):
             raise Refused("argument refusé : %r" % arg)
     if args == ["scan"]:
-        return ["--scan-open", "--json"]
+        return list(SCAN_ARGUMENTS)
     if len(args) in (2, 3) and args[0] == "report":
         device = args[1]
         check_device(device)

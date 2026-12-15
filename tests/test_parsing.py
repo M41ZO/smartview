@@ -114,7 +114,7 @@ def test_commands_with_helper() -> None:
 
 
 def test_commands_fallback_to_pkexec_smartctl() -> None:
-    assert build_scan_command(None, SMARTCTL) == ["pkexec", SMARTCTL, "--scan-open", "--json"]
+    assert build_scan_command(None, SMARTCTL) == ["pkexec", SMARTCTL, *["--scan-open", "--json", "-d", "ata", "-d", "scsi", "-d", "nvme"]]
     assert build_report_command(SDA, None, SMARTCTL, device_type="sat,12") == \
         ["pkexec", SMARTCTL, "-a", "--json", "-d", "sat,12", "/dev/sda"]
 
@@ -239,7 +239,7 @@ def test_missing_disk_is_device_not_found() -> None:
 def test_scan_uses_scan_open_to_detect_real_type() -> None:
     # --scan liste sans ouvrir : un SATA y apparaît « scsi », même en root.
     # --scan-open ouvre chaque disque et détecte le vrai type (sat, nvme…).
-    assert build_scan_command(None, SMARTCTL) == ["pkexec", SMARTCTL, "--scan-open", "--json"]
+    assert build_scan_command(None, SMARTCTL) == ["pkexec", SMARTCTL, *["--scan-open", "--json", "-d", "ata", "-d", "scsi", "-d", "nvme"]]
 
 
 def test_scsi_scan_type_is_never_forced() -> None:
@@ -264,3 +264,21 @@ def test_sata_forced_scsi_has_no_fake_temperature() -> None:
     assert report.smart_available is False
     assert report.temperature_c is None  # « current: 0 » = non disponible en SCSI
     assert report.capacity_bytes == 256_060_514_304
+
+
+
+# --- Régression : clé USB absente du scan (test réel du 15/12) -----------------------------
+
+def test_scan_lists_usb_disks_explicitly() -> None:
+    # Sans -d, smartctl 7.4 exclut les disques USB ; -d scsi les inclut.
+    assert "-d" in build_scan_command(None, SMARTCTL)
+    from smartview.core.smartctl import SCAN_DEVICE_TYPES
+    assert SCAN_DEVICE_TYPES == ("ata", "scsi", "nvme")
+    assert "sat" not in SCAN_DEVICE_TYPES  # combiné, il fait disparaître l'USB
+
+
+def test_parse_real_scan_with_usb_key() -> None:
+    # Vraie sortie : smartctl --scan-open --json -d ata -d scsi -d nvme (sans root),
+    # avec une clé USB branchée sur /dev/sdb.
+    disks = parse_scan(fixture_text("scan_open_with_usb_unprivileged.json"))
+    assert [d.path for d in disks] == ["/dev/sda", "/dev/sdb"]

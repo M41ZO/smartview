@@ -43,6 +43,13 @@ ALLOWED_DEVICE_TYPES: frozenset[str] = frozenset({
 # Utilisée avec fullmatch. Doit rester identique à celle du helper.
 DEVICE_PATH_RE = re.compile(r"/dev/(sd[a-z]{1,2}|nvme[0-9]{1,2}(n[0-9]{1,2})?|hd[a-z])")
 
+# Types scannés. Sans -d, smartctl 7.4 n'inclut pas les disques USB (clés,
+# boîtiers externes) ; « -d scsi » les inclut. « -d sat » est volontairement
+# absent : combiné aux autres, il fait disparaître les disques USB du scan.
+SCAN_DEVICE_TYPES = ("ata", "scsi", "nvme")
+# Doit rester identique à la commande « scan » du helper.
+SCAN_ARGUMENTS = ("--scan-open", "--json", *(arg for t in SCAN_DEVICE_TYPES for arg in ("-d", t)))
+
 # Codes de sortie propres à pkexec (cf. man pkexec).
 PKEXEC_DISMISSED = 126
 PKEXEC_NOT_AUTHORIZED = 127
@@ -73,11 +80,14 @@ def build_scan_command(helper: str | None, smartctl: str | None) -> list[str]:
     travers la couche SCSI, y apparaît « scsi », même en root. --scan-open
     ouvre chaque disque et détecte le vrai type (sat, nvme, bridge USB…),
     ce qui demande les droits root.
+
+    Sans -d, smartctl 7.4 exclut les disques USB de son scan : les types
+    sont donc donnés explicitement (SCAN_DEVICE_TYPES).
     """
     if helper:
         return [PKEXEC, helper, "scan"]
     if smartctl:
-        return [PKEXEC, smartctl, "--scan-open", "--json"]
+        return [PKEXEC, smartctl, *SCAN_ARGUMENTS]
     raise SmartError(SmartErrorKind.SMARTCTL_MISSING)
 
 
