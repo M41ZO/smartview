@@ -326,3 +326,101 @@ def test_focus_ring_only_for_keyboard_focus(reason: str, ring: bool) -> None:
     assert button._keyboard_focus is ring
     QApplication.sendEvent(button, QFocusEvent(QEvent.Type.FocusOut, focus_reason))
     assert button._keyboard_focus is False
+
+
+# --- Liste néomorphique (rafraîchissement automatique) ----------------------------------------
+
+def _combo():  # type: ignore[no-untyped-def]
+    from smartview.ui.widgets import NeuComboBox
+
+    combo = NeuComboBox()
+    for minutes, label in ((0, "Désactivé"), (5, "Toutes les 5 min"), (60, "Toutes les heures")):
+        combo.addItem(label, minutes)
+    return combo
+
+
+def test_combo_keeps_qcombobox_behaviour() -> None:
+    from PySide6.QtWidgets import QComboBox
+
+    combo = _combo()
+    assert isinstance(combo, QComboBox)  # clavier, accessibilité, API Qt
+    combo.setCurrentIndex(combo.findData(60))
+    assert combo.currentText() == "Toutes les heures" and combo.currentData() == 60
+    hint = combo.sizeHint()
+    assert hint.width() >= combo.fontMetrics().horizontalAdvance("Toutes les heures")
+
+
+def test_combo_pill_shows_clock_value_and_chevron() -> None:
+    from PySide6.QtGui import QColor
+
+    from smartview.ui.theme import LIGHT
+
+    combo = _combo()
+    image = render(combo)
+    assert _icon_pixels_near(image, LIGHT.text) >= 10  # horloge à gauche
+    # Chevron : entre la marge droite et la largeur du chevron.
+    right = image.width() - SHADOW_MARGIN - combo.PADDING[0]
+    text = QColor(LIGHT.text)
+    dark = sum(1 for x in range(right - combo.CHEVRON - 2, right + 2)
+               for y in range(SHADOW_MARGIN, image.height() - SHADOW_MARGIN)
+               if abs(image.pixelColor(x, y).lightness() - text.lightness()) < 40)
+    assert dark >= 4
+
+
+def test_combo_is_inset_while_open() -> None:
+    combo = _combo()
+    render(combo)  # une seule mise en place : déplacer le widget fermerait la liste
+    container = combo.parentWidget()
+    closed = container.grab().toImage()
+    combo.showPopup()
+    assert combo.is_popup_open()
+    opened = container.grab().toImage()
+    combo.hidePopup()
+    assert not combo.is_popup_open()
+    assert opened != closed  # en creux, chevron retourné
+
+
+def test_combo_hover_like_buttons() -> None:
+    from smartview.ui import theme
+
+    from .qt_helpers import process_events
+
+    combo = _combo()
+    render(combo)
+    _send_enter(combo)
+    process_events(theme.HOVER_DURATION_MS + 150)
+    assert combo.hover.progress == pytest.approx(1.0)
+
+
+def test_combo_rows_are_taller_and_mark_the_current_value() -> None:
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QColor, QPainter
+    from PySide6.QtWidgets import QStyleOptionViewItem
+
+    from smartview.ui.theme import LIGHT
+
+    combo = _combo()
+    combo.setCurrentIndex(1)
+    delegate = combo.itemDelegate()
+    option = QStyleOptionViewItem()
+    option.font = combo.font()
+    index = combo.model().index(1, 0)
+    assert delegate.sizeHint(option, index).height() >= 30
+
+    def draw(row: int) -> QImage:
+        image = QImage(240, 30, QImage.Format.Format_ARGB32)
+        image.fill(QColor(LIGHT.background))
+        option.rect = QRect(0, 0, 240, 30)
+        painter = QPainter(image)
+        delegate.paint(painter, option, combo.model().index(row, 0))
+        painter.end()
+        return image
+
+    def accent_pixels(image: QImage) -> int:
+        accent = QColor(LIGHT.accent)
+        return sum(1 for x in range(6, 28) for y in range(4, 26)
+                   if abs(image.pixelColor(x, y).blue() - accent.blue()) < 40
+                   and image.pixelColor(x, y).blue() > image.pixelColor(x, y).red() + 60)
+
+    assert accent_pixels(draw(1)) >= 8   # coche sur la valeur courante
+    assert accent_pixels(draw(0)) == 0   # pas de coche ailleurs

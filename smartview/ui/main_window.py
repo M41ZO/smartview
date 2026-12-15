@@ -13,7 +13,6 @@ from datetime import datetime, timedelta
 from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -34,10 +33,10 @@ from smartview.core.models import (
 
 from .disk_tab import DiskPage, DiskSelector
 from .smart_service import GLOBAL_ERRORS, SmartService
-from .theme import NeuSurface
 from .widgets import (
     AppTitle,
     MessageBar,
+    NeuComboBox,
     RefreshButton,
     ThemeButton,
     describe_error,
@@ -100,7 +99,7 @@ class MainWindow(QMainWindow):
         # triggered transmet un booléen « checked » : on ne le branche pas sur refresh().
         self.refresh_action.triggered.connect(lambda: self.refresh())
 
-        self.auto_combo = QComboBox()
+        self.auto_combo = NeuComboBox()
         self.auto_combo.setToolTip("Relire les disques automatiquement")
         for minutes, label in AUTO_REFRESH_CHOICES:
             self.auto_combo.addItem(label, minutes)
@@ -115,9 +114,10 @@ class MainWindow(QMainWindow):
         self.addAction(self.refresh_action)  # raccourci actif dans toute la fenêtre
         self.refresh_button = RefreshButton()
         self.refresh_button.setDefaultAction(self.refresh_action)
-        self.auto_box = NeuSurface(inset=True, radius=16, padding=(14, 2))
+        self.auto_box = QWidget()  # libellé discret + liste néomorphique
         auto_layout = QHBoxLayout(self.auto_box)
-        auto_layout.setSpacing(6)
+        auto_layout.setContentsMargins(8, 0, 0, 0)
+        auto_layout.setSpacing(2)
         auto_layout.addWidget(muted(QLabel("Rafraîchissement automatique")))
         auto_layout.addWidget(self.auto_combo)
         top_bar = QHBoxLayout()

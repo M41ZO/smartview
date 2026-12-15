@@ -23,8 +23,8 @@ et Qt 6 (PySide6).
   périphérique USB non reconnu est relu avec `-d sat`, puis avec `-d scsi`.
   Pour une clé USB sans SMART, ce dernier mode affiche au moins son identité
   (modèle, capacité), avec l'état « Inconnu ».
-- Rafraîchissement manuel (F5) ou automatique (1, 5, 15 ou 60 min), avec
-  mémorisation du choix.
+- Rafraîchissement manuel (bouton ou F5) ou automatique (1, 5, 15 ou 60 min,
+  à choisir dans la liste en haut), avec mémorisation du choix.
 - Mode `--demo` : données d'exemple, sans root ni matériel.
 - Style néomorphique (surfaces en relief ou en creux), en thème clair ou
   sombre. Le petit bouton rond à gauche du titre passe de « automatique »

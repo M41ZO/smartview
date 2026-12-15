@@ -37,9 +37,14 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QHBoxLayout,
     QLabel,
+    QListView,
     QSizePolicy,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -711,3 +716,184 @@ class RefreshButton(NeuButton):
         painter.drawText(QRectF(text_x, face.top(), face.right() - text_x, face.height()),
                          int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                          self.text())
+
+
+class _ComboItemDelegate(QStyledItemDelegate):
+    """Lignes de la liste déroulante : plus hautes, survol arrondi, coche sur la
+    valeur courante."""
+
+    ROW_HEIGHT = 30
+    CHECK = 14
+
+    def __init__(self, combo: QComboBox) -> None:
+        super().__init__(combo)
+        self._combo = combo
+
+    def sizeHint(self, option: QStyleOptionViewItem, index: object) -> QSize:  # noqa: N802
+        size = super().sizeHint(option, index)  # type: ignore[arg-type]
+        return QSize(size.width() + self.CHECK + 28, max(size.height(), self.ROW_HEIGHT))
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: object) -> None:
+        theme = current()
+        rect = QRectF(option.rect).adjusted(2, 1, -2, -1)  # type: ignore[attr-defined]
+        state = option.state  # type: ignore[attr-defined]
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_Selected):
+            highlight = QColor(theme.accent)
+            highlight.setAlpha(46)
+            path = QPainterPath()
+            path.addRoundedRect(rect, 8, 8)
+            painter.fillPath(path, highlight)
+        is_current = index.row() == self._combo.currentIndex()  # type: ignore[attr-defined]
+        check_box = QRectF(rect.left() + 8, rect.center().y() - self.CHECK / 2,
+                           self.CHECK, self.CHECK)
+        if is_current:  # coche
+            painter.setPen(QPen(QColor(theme.accent), 2, Qt.PenStyle.SolidLine,
+                                Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            check = QPainterPath()
+            check.moveTo(check_box.left() + 2, check_box.center().y())
+            check.lineTo(check_box.left() + 5.5, check_box.bottom() - 3)
+            check.lineTo(check_box.right() - 1.5, check_box.top() + 3)
+            painter.drawPath(check)
+        font = QFont(option.font)  # type: ignore[attr-defined]
+        font.setBold(is_current)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.text))
+        text_rect = rect.adjusted(check_box.width() + 16, 0, -10, 0)
+        painter.drawText(text_rect, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                         str(index.data()))  # type: ignore[attr-defined]
+        painter.restore()
+
+
+class NeuComboBox(QComboBox):
+    """Liste néomorphique : pastille en relief (en creux quand ouverte), horloge,
+    valeur, chevron ; liste déroulante arrondie. Reste un QComboBox (clavier,
+    accessibilité, API Qt)."""
+
+    RADIUS = 16
+    PADDING = (14, 8)
+    ICON = 16
+    CHEVRON = 9
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.hover = HoverAnimator(self)
+        self.hover.changed.connect(self.update)
+        self._popup_open = False
+        self._keyboard_focus = False
+        view = QListView()
+        self.setView(view)
+        self.setItemDelegate(_ComboItemDelegate(self))
+        view.setMouseTracking(True)
+        notifier().changed.connect(self._restyle)
+        self._restyle()
+
+    def _restyle(self) -> None:
+        theme = current()
+        self.view().setStyleSheet(
+            f"QListView {{ background: {theme.background}; border: 1px solid {theme.dark_shadow};"
+            f" border-radius: 10px; padding: 5px; outline: 0; }}")
+        self.update()
+
+    # --- états -----------------------------------------------------------------------
+
+    def is_popup_open(self) -> bool:
+        return self._popup_open
+
+    def showPopup(self) -> None:  # noqa: N802 (API Qt)
+        self._popup_open = True
+        self.update()
+        super().showPopup()
+
+    def hidePopup(self) -> None:  # noqa: N802 (API Qt)
+        super().hidePopup()
+        self._popup_open = False
+        self.update()
+
+    def enterEvent(self, event: QEnterEvent) -> None:  # noqa: N802 (API Qt)
+        super().enterEvent(event)
+        self.hover.set_hovered(True)
+
+    def leaveEvent(self, event: QEvent) -> None:  # noqa: N802 (API Qt)
+        super().leaveEvent(event)
+        self.hover.set_hovered(False)
+
+    def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (API Qt)
+        super().focusInEvent(event)
+        self._keyboard_focus = event.reason() in NeuButton.KEYBOARD_REASONS
+        self.update()
+
+    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (API Qt)
+        super().focusOutEvent(event)
+        self._keyboard_focus = False
+        self.update()
+
+    # --- géométrie et dessin -------------------------------------------------------------
+
+    def face(self) -> QRectF:
+        return QRectF(self.rect()).adjusted(SHADOW_MARGIN, SHADOW_MARGIN,
+                                            -SHADOW_MARGIN, -SHADOW_MARGIN)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 (API Qt)
+        metrics = self.fontMetrics()
+        longest = max((metrics.horizontalAdvance(self.itemText(i)) for i in range(self.count())),
+                      default=60)
+        horizontal, vertical = self.PADDING
+        width = self.ICON + 10 + longest + 12 + self.CHEVRON + 2 * (horizontal + SHADOW_MARGIN)
+        height = max(metrics.height(), self.ICON) + 2 * (vertical + SHADOW_MARGIN)
+        return QSize(width, height)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 (API Qt)
+        return self.sizeHint()
+
+    def paintEvent(self, _event: object) -> None:  # noqa: N802 (API Qt)
+        theme = current()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        face = self.face()
+        enabled = self.isEnabled()
+        if enabled:
+            paint_surface(painter, self, self.RADIUS, inset=self._popup_open)
+            paint_hover(painter, face, self.RADIUS, self.hover.progress)
+        if self.hasFocus() and self._keyboard_focus:
+            painter.setPen(QPen(QColor(theme.accent), 1.5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(face.adjusted(1, 1, -1, -1), self.RADIUS, self.RADIUS)
+        color = QColor(theme.text if enabled else theme.muted)
+        horizontal, _ = self.PADDING
+        icon = QRectF(face.left() + horizontal, face.center().y() - self.ICON / 2,
+                      self.ICON, self.ICON)
+        self._paint_clock(painter, icon, color)
+        chevron_x = face.right() - horizontal - self.CHEVRON
+        self._paint_chevron(painter, QPointF(chevron_x, face.center().y()), color)
+        painter.setPen(color)
+        text = QRectF(icon.right() + 10, face.top(), chevron_x - icon.right() - 20, face.height())
+        painter.drawText(text, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                         self.currentText())
+        painter.end()
+
+    @staticmethod
+    def _paint_clock(painter: QPainter, box: QRectF, color: QColor) -> None:
+        dial = box.adjusted(1.5, 1.5, -1.5, -1.5)
+        painter.setPen(QPen(color, 1.6))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(dial)
+        center = dial.center()
+        painter.setPen(QPen(color, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(center, QPointF(center.x(), dial.top() + 3.5))   # grande aiguille
+        painter.drawLine(center, QPointF(dial.right() - 4, center.y()))  # petite aiguille
+
+    def _paint_chevron(self, painter: QPainter, left_middle: QPointF, color: QColor) -> None:
+        half = self.CHEVRON / 2
+        depth = 2.6 if not self._popup_open else -2.6  # vers le haut quand la liste est ouverte
+        path = QPainterPath()
+        path.moveTo(left_middle.x(), left_middle.y() - depth)
+        path.lineTo(left_middle.x() + half, left_middle.y() + depth)
+        path.lineTo(left_middle.x() + self.CHEVRON, left_middle.y() - depth)
+        painter.setPen(QPen(color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                            Qt.PenJoinStyle.RoundJoin))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(path)
