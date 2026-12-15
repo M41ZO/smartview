@@ -7,3 +7,9 @@ dist/
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
+
+# Polices : jamais dans le dépôt (licences souvent restrictives, ex. Avestrava)
+*.ttf
+*.otf
+*.woff
+*.woff2

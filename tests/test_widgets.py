@@ -239,3 +239,56 @@ def test_colored_value_is_drawn_in_full_color_not_faded() -> None:
     widget.show()
     image = widget.value_label.grab().toImage()
     assert _closest_distance(image, LIGHT.status_text[HealthStatus.GOOD]) < 25
+
+
+# --- Titre de l'application ------------------------------------------------------
+
+def test_title_uses_avestrava_when_installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from PySide6.QtGui import QFont
+
+    from smartview.ui import widgets
+
+    monkeypatch.setattr(widgets.QFontDatabase, "families",
+                        staticmethod(lambda *a: ["DejaVu Sans", "Avestrava Regular Personal Use Only"]))
+    font = widgets.title_font(QFont())
+    assert font.family() == "Avestrava Regular Personal Use Only"
+    assert not font.bold()  # une seule graisse dessinée : pas de faux gras
+
+
+def test_title_falls_back_to_bold_default_font(monkeypatch: pytest.MonkeyPatch) -> None:
+    from PySide6.QtGui import QFont
+
+    from smartview.ui import widgets
+
+    monkeypatch.setattr(widgets.QFontDatabase, "families", staticmethod(lambda *a: ["DejaVu Sans"]))
+    base = QFont("DejaVu Sans")
+    font = widgets.title_font(base)
+    assert font.family() == base.family() and font.bold()
+
+
+def test_title_sits_at_the_right_of_the_top_bar() -> None:
+    from smartview.ui.main_window import MainWindow
+    from smartview.ui.smart_service import SmartService
+
+    from .qt_helpers import PendingRunner
+
+    window = MainWindow(SmartService(PendingRunner(), None, "/usr/sbin/smartctl"))
+    window.resize(1000, 700)
+    window.show()
+    title = window.title
+    assert title.text() == "SmartView"
+    right_edge = title.mapTo(window, title.rect().topRight()).x()
+    assert right_edge > window.width() - 40
+    assert title.mapTo(window, title.rect().topLeft()).x() > window.auto_box.geometry().right()
+    window.close()
+
+
+def test_no_font_file_is_tracked_in_the_repository() -> None:
+    # Avestrava est sous licence « usage personnel » : jamais dans le dépôt.
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True,
+                             check=True).stdout.splitlines()
+    assert not [f for f in tracked if f.lower().endswith((".ttf", ".otf", ".woff", ".woff2"))]

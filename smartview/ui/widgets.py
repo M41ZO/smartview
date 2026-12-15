@@ -11,7 +11,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontDatabase,
+    QFontMetrics,
+    QIcon,
+    QPainter,
+    QPalette,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -428,3 +438,58 @@ class NeuButton(QToolButton):
         painter.drawText(QRectF(x, face.top(), content.width(), face.height()),
                          int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                          self.text())
+
+
+# Polices du titre, par ordre de préférence. Avestrava est sous licence « usage
+# personnel » : elle n'est PAS livrée avec SmartView et n'est utilisée que si
+# elle est installée sur le système ; sinon, police par défaut en gras.
+TITLE_FONT_FAMILIES = ("Avestrava Regular Personal Use Only", "Avestrava")
+
+
+def title_font(base: QFont, point_size: float = 30) -> QFont:
+    font = QFont(base)
+    available = set(QFontDatabase.families())
+    family = next((f for f in TITLE_FONT_FAMILIES if f in available), None)
+    if family is not None:
+        font.setFamily(family)
+        font.setBold(False)  # police dessinée en une seule graisse : pas de faux gras
+    else:
+        font.setBold(True)
+    font.setPointSizeF(point_size)
+    return font
+
+
+class AppTitle(QWidget):
+    """Nom de l'application, « gravé » : texte avec la double ombre du thème."""
+
+    def __init__(self, text: str = "SmartView", parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._text = text
+        self.setFont(title_font(self.font()))
+        self.setAccessibleName(text)
+        notifier().changed.connect(self.update)
+
+    def text(self) -> str:
+        return self._text
+
+    def sizeHint(self) -> QSize:  # noqa: N802 (API Qt)
+        metrics = QFontMetrics(self.font())
+        return QSize(metrics.horizontalAdvance(self._text) + 12, metrics.height() + 8)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 (API Qt)
+        return self.sizeHint()
+
+    def paintEvent(self, _event: object) -> None:  # noqa: N802 (API Qt)
+        theme = current()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        painter.setFont(self.font())
+        rect = QRectF(self.rect()).adjusted(4, 0, -6, 0)
+        align = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        # Ombre légère (1 px) : les détails fins de la police restent nets.
+        for color, delta in ((theme.light_shadow, -1.0), (theme.dark_shadow, 1.0)):
+            painter.setPen(QColor(color))
+            painter.drawText(rect.translated(delta, delta), align, self._text)
+        painter.setPen(QColor(theme.text))
+        painter.drawText(rect, align, self._text)
+        painter.end()

@@ -35,7 +35,7 @@ from smartview.core.models import (
 from .disk_tab import DiskPage, DiskSelector
 from .smart_service import GLOBAL_ERRORS, SmartService
 from .theme import NeuSurface
-from .widgets import MessageBar, NeuButton, describe_error, muted
+from .widgets import AppTitle, MessageBar, NeuButton, describe_error, muted
 
 # Erreurs qui signifient « ce disque n'est plus là » : bouton grisé.
 ABSENT_ERRORS = frozenset({SmartErrorKind.DEVICE_NOT_FOUND})
@@ -116,6 +116,8 @@ class MainWindow(QMainWindow):
         top_bar.addWidget(self.refresh_button)
         top_bar.addWidget(self.auto_box)
         top_bar.addStretch(1)
+        self.title = AppTitle("SmartView")  # espace libre en haut à droite
+        top_bar.addWidget(self.title)
 
         # Contenu
         self.global_message = MessageBar()
