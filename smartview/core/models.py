@@ -50,6 +50,7 @@ class SmartErrorKind(Enum):
     DEVICE_OPEN_FAILED = "device_open_failed"
     INVALID_OUTPUT = "invalid_output"        # pas de JSON exploitable
     HELPER_REFUSED = "helper_refused"        # smartview-helper a rejeté les arguments
+    LAUNCH_FAILED = "launch_failed"          # le processus (pkexec) n'a pas pu démarrer
     TIMEOUT = "timeout"
 
 
