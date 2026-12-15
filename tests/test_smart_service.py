@@ -66,8 +66,10 @@ def test_demo_refresh_full_flow() -> None:
     assert status["/dev/sdg"] is HealthStatus.GOOD  # trop chaud, mais sain
     assert rec.reports["/dev/sdg"].temperature_c == 72
     assert [(d.path, e.kind) for d, e in rec.errors] == \
-        [("/dev/sdf", SmartErrorKind.PERMISSION_DENIED),
-         ("/dev/sdh", SmartErrorKind.USB_BRIDGE_UNKNOWN)]  # clé USB sans SMART
+        [("/dev/sdf", SmartErrorKind.PERMISSION_DENIED)]
+    # Clé USB sans SMART : identité lue en -d scsi, état « Inconnu ».
+    assert status["/dev/sdh"] is HealthStatus.UNKNOWN
+    assert rec.reports["/dev/sdh"].model == "VendorC ProductCode"
 
     sde = [c for c in runner.commands if "/dev/sde" in c]
     assert sde == [["pkexec", "smartctl", "-a", "--json", "/dev/sde"],  # scsi : pas de -d
@@ -83,7 +85,7 @@ def test_disks_are_read_one_at_a_time() -> None:
     assert runner.overlaps == 0
     # Un appel par commande, dans l'ordre : scan, puis chaque disque.
     assert "--scan-open" in runner.commands[0] and "/dev/" not in " ".join(runner.commands[0])
-    assert len(runner.commands) == 1 + len(rec.disks) + 2  # nouvelles tentatives sde et sdh
+    assert len(runner.commands) == 1 + len(rec.disks) + 3  # sde : sat ; sdh : sat puis scsi
 
 
 def test_refresh_uses_helper_when_installed() -> None:
@@ -182,20 +184,41 @@ def test_process_runner_cancel_emits_nothing() -> None:
 
 
 
-def test_usb_key_without_smart_reports_unknown_bridge_not_open_failure() -> None:
-    # Vraies sorties : sans -d -> « Unknown USB bridge » ; avec -d sat -> code 2 muet.
+def usb_scan() -> tuple[int, str, str]:
+    return 0, ('{"smartctl": {"exit_status": 0}, "devices": '
+               '[{"name": "/dev/sdb", "type": "scsi", "protocol": "SCSI"}]}'), ""
+
+
+def test_usb_key_chain_ends_with_identity_in_scsi_mode() -> None:
+    # Vraies sorties : sans -d -> bridge inconnu ; -d sat -> code 2 muet ;
+    # -d scsi -> code 2 muet mais identité.
     from .conftest import fixture_text
 
-    scan = ('{"smartctl": {"exit_status": 0}, "devices": '
-            '[{"name": "/dev/sdb", "type": "scsi", "protocol": "SCSI"}]}')
-    runner = ScriptedRunner([(0, scan, ""), (1, fixture_text("usb_key.json"), ""),
-                             (2, fixture_text("usb_key_sat.json"), "")])
+    runner = ScriptedRunner([usb_scan(), (1, fixture_text("usb_key.json"), ""),
+                             (2, fixture_text("usb_key_sat.json"), ""),
+                             (2, fixture_text("usb_key_scsi.json"), "")])
     service = SmartService(runner, None, "/usr/sbin/smartctl")
     rec = Recorder(service)
     service.refresh()
     wait_until(lambda: not service.busy)
-    assert [c[-3:] for c in runner.commands[1:]] == [["-a", "--json", "/dev/sdb"],
-                                                     ["-d", "sat", "/dev/sdb"]]
+    assert [c[4:] for c in runner.commands[1:]] == [
+        ["/dev/sdb"], ["-d", "sat", "/dev/sdb"], ["-d", "scsi", "/dev/sdb"]]
+    assert rec.errors == []
+    report = rec.reports["/dev/sdb"]
+    assert report.model == "VendorC ProductCode" and report.smart_available is False
+    assert assess(report).status is HealthStatus.UNKNOWN
+
+
+def test_usb_chain_failing_everywhere_reports_unknown_bridge() -> None:
+    from .conftest import fixture_text
+
+    mute = (2, fixture_text("usb_key_sat.json"), "")  # échec sans message ni identité
+    runner = ScriptedRunner([usb_scan(), (1, fixture_text("usb_key.json"), ""), mute, mute])
+    service = SmartService(runner, None, "/usr/sbin/smartctl")
+    rec = Recorder(service)
+    service.refresh()
+    wait_until(lambda: not service.busy)
+    assert len(runner.commands) == 4  # pas de quatrième tentative
     assert [(d.path, e.kind) for d, e in rec.errors] == \
         [("/dev/sdb", SmartErrorKind.USB_BRIDGE_UNKNOWN)]
     assert "0x346d:0x5678" in rec.errors[0][1].detail

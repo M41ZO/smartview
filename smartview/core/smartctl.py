@@ -91,6 +91,17 @@ def build_scan_command(helper: str | None, smartctl: str | None) -> list[str]:
     raise SmartError(SmartErrorKind.SMARTCTL_MISSING)
 
 
+def effective_device_type(disk: Disk, device_type: str | None = None) -> str:
+    """Type réellement passé à -d ("" : détection automatique par smartctl).
+
+    Le type « scsi » renvoyé par le scan n'est jamais forcé : forcer -d scsi
+    sur un disque SATA masque tout son SMART.
+    """
+    if device_type is not None:
+        return device_type
+    return "" if disk.device_type == "scsi" else disk.device_type
+
+
 def build_report_command(
     disk: Disk, helper: str | None, smartctl: str | None, device_type: str | None = None
 ) -> list[str]:
@@ -102,10 +113,7 @@ def build_report_command(
     smartctl détecte lui-même le bon protocole (et garde scsi pour un vrai
     disque SCSI/SAS).
     """
-    if device_type is not None:
-        dtype = device_type
-    else:
-        dtype = "" if disk.device_type == "scsi" else disk.device_type
+    dtype = effective_device_type(disk, device_type)
     if not is_valid_device_path(disk.path):
         raise SmartError(SmartErrorKind.HELPER_REFUSED, f"chemin refusé : {disk.path!r}")
     if dtype and dtype not in ALLOWED_DEVICE_TYPES:
@@ -160,8 +168,21 @@ def decode_exit_status(data: dict[str, Any], process_exit_code: int) -> Smartctl
     return SmartctlExit(int(value) & 0xFF)
 
 
-def _raise_if_fatal(status: SmartctlExit, messages: tuple[str, ...]) -> None:
+# Champs d'identité : leur présence montre que smartctl a pu interroger le disque.
+_IDENTITY_KEYS = ("model_name", "scsi_model_name", "scsi_product", "serial_number",
+                  "user_capacity")
+
+
+def _has_identity(data: dict[str, Any]) -> bool:
+    return any(data.get(key) for key in _IDENTITY_KEYS)
+
+
+def _raise_if_fatal(status: SmartctlExit, messages: tuple[str, ...], data: dict[str, Any]) -> None:
     if not status.is_fatal:
+        return
+    if not messages and _has_identity(data):
+        # Ex. réel : clé USB en -d scsi -> code 2 sans message, mais modèle et
+        # capacité lus. On garde l'identité ; le SMART sera « non disponible ».
         return
     text = "\n".join(messages)
     low = text.lower()
@@ -176,15 +197,24 @@ def _raise_if_fatal(status: SmartctlExit, messages: tuple[str, ...]) -> None:
     raise SmartError(SmartErrorKind.DEVICE_OPEN_FAILED, text)
 
 
-def retry_device_type(error: SmartError, attempted_type: str) -> str | None:
-    """Type -d à essayer après un échec, ou None s'il ne faut pas réessayer.
+USB_CHAIN_ERRORS = (SmartErrorKind.USB_BRIDGE_UNKNOWN, SmartErrorKind.UNKNOWN_DEVICE_TYPE)
+GENERIC_ERRORS = (SmartErrorKind.DEVICE_OPEN_FAILED, SmartErrorKind.INVALID_OUTPUT)
 
-    Un bridge USB non reconnu est le plus souvent un adaptateur SAT : on
-    réessaie une seule fois avec -d sat.
+
+def next_device_type(first_error: SmartError | None, error: SmartError,
+                     attempted_type: str) -> str | None:
+    """Type -d à essayer ensuite, ou None : fin des tentatives.
+
+    Chaîne pour un périphérique USB non reconnu :
+    sans -d -> -d sat (la plupart des boîtiers USB) -> -d scsi (identité seule,
+    ex. une clé USB sans SMART), le dernier seulement si -d sat a échoué sans
+    message précis.
     """
-    if error.kind in (SmartErrorKind.USB_BRIDGE_UNKNOWN, SmartErrorKind.UNKNOWN_DEVICE_TYPE) \
-            and attempted_type != "sat":
+    if error.kind in USB_CHAIN_ERRORS and attempted_type not in ("sat", "scsi"):
         return "sat"
+    if (attempted_type == "sat" and first_error is not None
+            and first_error.kind in USB_CHAIN_ERRORS and error.kind in GENERIC_ERRORS):
+        return "scsi"
     return None
 
 
@@ -346,7 +376,7 @@ def parse_report(disk: Disk, stdout: str, exit_code: int = 0, stderr: str = "") 
     data = _load(stdout, exit_code, stderr)
     status = decode_exit_status(data, exit_code)
     messages = _messages(data)
-    _raise_if_fatal(status, messages)
+    _raise_if_fatal(status, messages, data)
 
     support = data.get("smart_support", {})
     nvme_log = data.get("nvme_smart_health_information_log", {})
@@ -357,6 +387,8 @@ def parse_report(disk: Disk, stdout: str, exit_code: int = 0, stderr: str = "") 
     if enabled is None and nvme_log:
         enabled = True
     passed = data.get("smart_status", {}).get("passed")
+    if status.is_fatal:  # identité seule (voir _raise_if_fatal)
+        available, enabled = False, None
 
     return SmartReport(
         disk=disk,

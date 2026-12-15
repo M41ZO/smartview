@@ -12,7 +12,7 @@ from smartview.core.smartctl import (
     is_valid_device_path,
     parse_report,
     parse_scan,
-    retry_device_type,
+    next_device_type,
 )
 
 from .conftest import fixture_text
@@ -82,13 +82,13 @@ def test_unknown_device_type_retries_with_sat_once() -> None:
     with pytest.raises(SmartError) as exc:
         parse_report(SDA, fixture_text("error_unknown_device_type.json"), 1)
     assert exc.value.kind is SmartErrorKind.UNKNOWN_DEVICE_TYPE
-    assert retry_device_type(exc.value, "") == "sat"
-    assert retry_device_type(exc.value, "sat") is None
+    assert next_device_type(None, exc.value, "") == "sat"
+    assert next_device_type(None, exc.value, "sat") is None
 
 
 def test_no_retry_on_permission_error() -> None:
     error = SmartError(SmartErrorKind.PERMISSION_DENIED)
-    assert retry_device_type(error, "") is None
+    assert next_device_type(None, error, "") is None
 
 
 # --- Scan ------------------------------------------------------------------
@@ -202,7 +202,7 @@ def test_usb_bridge_unknown_retries_with_sat() -> None:
     with pytest.raises(SmartError) as exc:
         parse_report(Disk("/dev/sdb", "", ""), fixture_text("usb_key.json"), 1)
     assert exc.value.kind is SmartErrorKind.USB_BRIDGE_UNKNOWN
-    assert retry_device_type(exc.value, "") == "sat"
+    assert next_device_type(None, exc.value, "") == "sat"
 
 
 def test_parse_real_nvme_report() -> None:
@@ -231,7 +231,7 @@ def test_missing_disk_is_device_not_found() -> None:
     with pytest.raises(SmartError) as exc:
         parse_report(Disk("/dev/sdz", "sat"), fixture_text("error_device_not_found.json"), 2)
     assert exc.value.kind is SmartErrorKind.DEVICE_NOT_FOUND
-    assert retry_device_type(exc.value, "sat") is None
+    assert next_device_type(None, exc.value, "sat") is None
 
 
 # --- Régression : SATA vu comme « scsi » par --scan (test réel du 15/12) ------------------
@@ -314,3 +314,58 @@ def test_generic_retry_failure_reports_original_error() -> None:
                     SmartErrorKind.TIMEOUT, SmartErrorKind.DEVICE_NOT_FOUND):
         retry_error = SmartError(precise)
         assert error_after_retry(original, retry_error) is retry_error
+
+
+# --- Clé USB : identité lue en -d scsi (vraie sortie du 15/12) -------------------------------
+
+def test_real_usb_key_scsi_output_gives_identity_without_smart() -> None:
+    # sudo smartctl -a --json -d scsi /dev/sdb : code 2 (bit 1), aucun message,
+    # mais identité présente -> rapport « SMART non disponible », pas une erreur.
+    report = parse_report(Disk("/dev/sdb", "scsi"), fixture_text("usb_key_scsi.json"), 2)
+    assert report.model == "VendorC ProductCode"
+    assert report.firmware == "3.20"
+    assert report.capacity_bytes == 15_728_640_000
+    assert report.smart_available is False
+    assert report.attributes == () and report.temperature_c is None
+    assert SmartctlExit.DEVICE_OPEN_FAILED in report.exit_status
+
+
+def test_fatal_output_with_message_is_still_an_error() -> None:
+    # Même code 2, mais avec un message (permission refusée) : erreur, identité ou non.
+    with pytest.raises(SmartError) as exc:
+        parse_report(SDA, fixture_text("error_permission_denied.json"), 2)
+    assert exc.value.kind is SmartErrorKind.PERMISSION_DENIED
+
+
+def test_fatal_output_without_identity_is_still_an_error() -> None:
+    # Vraie sortie -d sat de la clé : seul « device » est présent.
+    with pytest.raises(SmartError) as exc:
+        parse_report(Disk("/dev/sdb", "scsi"), fixture_text("usb_key_sat.json"), 2)
+    assert exc.value.kind is SmartErrorKind.DEVICE_OPEN_FAILED
+
+
+@pytest.mark.parametrize("first, error, attempted, expected", [
+    (None, SmartErrorKind.USB_BRIDGE_UNKNOWN, "", "sat"),
+    (None, SmartErrorKind.UNKNOWN_DEVICE_TYPE, "", "sat"),
+    (None, SmartErrorKind.USB_BRIDGE_UNKNOWN, "scsi", None),  # -d scsi explicite : fin
+    (SmartErrorKind.USB_BRIDGE_UNKNOWN, SmartErrorKind.DEVICE_OPEN_FAILED, "sat", "scsi"),
+    (SmartErrorKind.USB_BRIDGE_UNKNOWN, SmartErrorKind.INVALID_OUTPUT, "sat", "scsi"),
+    (SmartErrorKind.USB_BRIDGE_UNKNOWN, SmartErrorKind.PERMISSION_DENIED, "sat", None),
+    (SmartErrorKind.USB_BRIDGE_UNKNOWN, SmartErrorKind.DEVICE_OPEN_FAILED, "scsi", None),
+    (None, SmartErrorKind.DEVICE_OPEN_FAILED, "sat", None),   # pas de chaîne USB
+    (None, SmartErrorKind.PERMISSION_DENIED, "", None),
+])
+def test_retry_chain(first: SmartErrorKind | None, error: SmartErrorKind, attempted: str,
+                     expected: str | None) -> None:
+    from smartview.core.smartctl import next_device_type
+
+    first_error = SmartError(first) if first else None
+    assert next_device_type(first_error, SmartError(error), attempted) == expected
+
+
+def test_effective_device_type() -> None:
+    from smartview.core.smartctl import effective_device_type
+
+    assert effective_device_type(Disk("/dev/sda", "scsi")) == ""   # jamais forcé
+    assert effective_device_type(Disk("/dev/sda", "sat")) == "sat"
+    assert effective_device_type(Disk("/dev/sda", "scsi"), "scsi") == "scsi"  # tentative explicite

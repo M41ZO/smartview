@@ -142,21 +142,22 @@ class ProcessRunner(CommandRunner):
             self._process.kill()  # finished suivra, avec _timed_out à True
 
 
-# Disques simulés : chemin -> (type renvoyé par le scan, fixture, fixture de la
-# nouvelle tentative avec -d sat, ou None).
-DEMO_DISKS: dict[str, tuple[str, str, str | None]] = {
-    "/dev/sda": ("sat", "sata.json", None),
-    "/dev/sdb": ("sat", "sata_reallocated.json", None),
-    "/dev/sdc": ("sat", "sata_failing.json", None),
-    "/dev/sdd": ("sat", "sata_no_smart.json", None),
+# Disques simulés : chemin -> (type renvoyé par le scan, fixture, fixtures des
+# nouvelles tentatives par type -d).
+DEMO_DISKS: dict[str, tuple[str, str, dict[str, str]]] = {
+    "/dev/sda": ("sat", "sata.json", {}),
+    "/dev/sdb": ("sat", "sata_reallocated.json", {}),
+    "/dev/sdc": ("sat", "sata_failing.json", {}),
+    "/dev/sdd": ("sat", "sata_no_smart.json", {}),
     # Boîtier USB non reconnu (scan : « scsi », donc lecture sans -d) : échoue,
     # puis réussit à la nouvelle tentative avec -d sat.
-    "/dev/sde": ("scsi", "usb_key.json", "sata.json"),
-    "/dev/sdf": ("sat", "error_permission_denied.json", None),
-    "/dev/sdg": ("sat", "sata_hot.json", None),  # sain mais trop chaud (72 °C)
-    # Clé USB sans SMART (vraies sorties) : échoue aussi avec -d sat.
-    "/dev/sdh": ("scsi", "usb_key.json", "usb_key_sat.json"),
-    "/dev/nvme0": ("nvme", "nvme.json", None),
+    "/dev/sde": ("scsi", "usb_key.json", {"sat": "sata.json"}),
+    "/dev/sdf": ("sat", "error_permission_denied.json", {}),
+    "/dev/sdg": ("sat", "sata_hot.json", {}),  # sain mais trop chaud (72 °C)
+    # Clé USB sans SMART (vraies sorties) : échoue avec -d sat, identité en -d scsi.
+    "/dev/sdh": ("scsi", "usb_key.json", {"sat": "usb_key_sat.json",
+                                          "scsi": "usb_key_scsi.json"}),
+    "/dev/nvme0": ("nvme", "nvme.json", {}),
 }
 
 
@@ -195,9 +196,8 @@ class DemoRunner(CommandRunner):
             return 0, stdout, ""
         path = next(a for a in argv if a.startswith("/dev/"))
         dtype = argv[argv.index("-d") + 1] if "-d" in argv else ""
-        _, name, retry_name = self._disks[path]
-        if dtype == "sat" and retry_name is not None:
-            name = retry_name
+        _, name, retries = self._disks[path]
+        name = retries.get(dtype, name)
         stdout = (self._data / name).read_text(encoding="utf-8")
         return int(json.loads(stdout)["smartctl"]["exit_status"]), stdout, ""
 
@@ -325,10 +325,11 @@ class SmartService(QObject):
 
     def _handle_error(self, job: _Job, error: SmartError) -> None:
         if job.disk is not None:
-            attempted = job.device_type if job.device_type is not None else job.disk.device_type
-            retry = smartctl.retry_device_type(error, attempted)
+            attempted = smartctl.effective_device_type(job.disk, job.device_type)
+            retry = smartctl.next_device_type(job.first_error, error, attempted)
             if retry is not None:
-                self._queue.appendleft(_Job(job.disk, retry, first_error=error))
+                first = job.first_error if job.first_error is not None else error
+                self._queue.appendleft(_Job(job.disk, retry, first_error=first))
                 return
             if job.first_error is not None:
                 error = smartctl.error_after_retry(job.first_error, error)
