@@ -67,7 +67,7 @@ def test_demo_refresh_full_flow() -> None:
         [("/dev/sdf", SmartErrorKind.PERMISSION_DENIED)]
 
     sde = [c for c in runner.commands if "/dev/sde" in c]
-    assert sde == [["pkexec", "smartctl", "-a", "--json", "-d", "scsi", "/dev/sde"],
+    assert sde == [["pkexec", "smartctl", "-a", "--json", "/dev/sde"],  # scsi : pas de -d
                    ["pkexec", "smartctl", "-a", "--json", "-d", "sat", "/dev/sde"]]
 
 
@@ -79,7 +79,7 @@ def test_disks_are_read_one_at_a_time() -> None:
     wait_until(lambda: not service.busy)
     assert runner.overlaps == 0
     # Un appel par commande, dans l'ordre : scan, puis chaque disque.
-    assert runner.commands[0][-1] == "--json" and "--scan" in runner.commands[0]
+    assert runner.commands[0][-1] == "--json" and "--scan-open" in runner.commands[0]
     assert len(runner.commands) == 1 + len(rec.disks) + 1  # +1 : nouvelle tentative USB
 
 

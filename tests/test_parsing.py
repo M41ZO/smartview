@@ -114,7 +114,7 @@ def test_commands_with_helper() -> None:
 
 
 def test_commands_fallback_to_pkexec_smartctl() -> None:
-    assert build_scan_command(None, SMARTCTL) == ["pkexec", SMARTCTL, "--scan", "--json"]
+    assert build_scan_command(None, SMARTCTL) == ["pkexec", SMARTCTL, "--scan-open", "--json"]
     assert build_report_command(SDA, None, SMARTCTL, device_type="sat,12") == \
         ["pkexec", SMARTCTL, "-a", "--json", "-d", "sat,12", "/dev/sda"]
 
@@ -232,3 +232,35 @@ def test_missing_disk_is_device_not_found() -> None:
         parse_report(Disk("/dev/sdz", "sat"), fixture_text("error_device_not_found.json"), 2)
     assert exc.value.kind is SmartErrorKind.DEVICE_NOT_FOUND
     assert retry_device_type(exc.value, "sat") is None
+
+
+# --- Régression : SATA vu comme « scsi » par --scan (test réel du 15/12) ------------------
+
+def test_scan_uses_scan_open_to_detect_real_type() -> None:
+    # --scan liste sans ouvrir : un SATA y apparaît « scsi », même en root.
+    # --scan-open ouvre chaque disque et détecte le vrai type (sat, nvme…).
+    assert build_scan_command(None, SMARTCTL) == ["pkexec", SMARTCTL, "--scan-open", "--json"]
+
+
+def test_scsi_scan_type_is_never_forced() -> None:
+    # Forcer -d scsi sur un SATA cache tout le SMART ; sans -d, smartctl détecte seul.
+    disk = Disk("/dev/sda", "scsi", "SCSI")
+    assert build_report_command(disk, None, SMARTCTL) == \
+        ["pkexec", SMARTCTL, "-a", "--json", "/dev/sda"]
+    assert build_report_command(disk, HELPER, SMARTCTL) == ["pkexec", HELPER, "report", "/dev/sda"]
+    # Une nouvelle tentative explicite reste possible.
+    assert build_report_command(disk, None, SMARTCTL, device_type="sat")[-3:] == \
+        ["-d", "sat", "/dev/sda"]
+
+
+def test_parse_real_scan_open_without_root() -> None:
+    disks = parse_scan(fixture_text("scan_open_unprivileged.json"))
+    assert disks == [Disk("/dev/sda", "scsi", "SCSI")]
+
+
+def test_sata_forced_scsi_has_no_fake_temperature() -> None:
+    # Vraie sortie : smartctl -a --json -d scsi /dev/sda (root) sur le SanDisk SATA.
+    report = parse_report(Disk("/dev/sda", "scsi"), fixture_text("sata_forced_scsi.json"), 4)
+    assert report.smart_available is False
+    assert report.temperature_c is None  # « current: 0 » = non disponible en SCSI
+    assert report.capacity_bytes == 256_060_514_304

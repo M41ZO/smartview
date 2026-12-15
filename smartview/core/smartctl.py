@@ -65,13 +65,15 @@ def is_valid_device_path(path: str) -> bool:
 def build_scan_command(helper: str | None, smartctl: str | None) -> list[str]:
     """Commande de scan, exécutée avec les droits root.
 
-    Sans root, smartctl --scan identifie un disque SATA comme « scsi » : le
-    scan doit donc lui aussi passer par pkexec pour obtenir le bon type (sat).
+    --scan liste les disques sans les ouvrir : un SATA, vu par le noyau à
+    travers la couche SCSI, y apparaît « scsi », même en root. --scan-open
+    ouvre chaque disque et détecte le vrai type (sat, nvme, bridge USB…),
+    ce qui demande les droits root.
     """
     if helper:
         return [PKEXEC, helper, "scan"]
     if smartctl:
-        return [PKEXEC, smartctl, "--scan", "--json"]
+        return [PKEXEC, smartctl, "--scan-open", "--json"]
     raise SmartError(SmartErrorKind.SMARTCTL_MISSING)
 
 
@@ -81,9 +83,15 @@ def build_report_command(
     """Commande de lecture du rapport complet d'un disque.
 
     `device_type` permet de forcer -d (ex. "sat" pour un bridge USB) ; par
-    défaut on reprend le type renvoyé par le scan.
+    défaut on reprend le type renvoyé par le scan, sauf « scsi » : forcer
+    -d scsi sur un disque SATA masque tout son SMART, alors que sans -d,
+    smartctl détecte lui-même le bon protocole (et garde scsi pour un vrai
+    disque SCSI/SAS).
     """
-    dtype = device_type if device_type is not None else disk.device_type
+    if device_type is not None:
+        dtype = device_type
+    else:
+        dtype = "" if disk.device_type == "scsi" else disk.device_type
     if not is_valid_device_path(disk.path):
         raise SmartError(SmartErrorKind.HELPER_REFUSED, f"chemin refusé : {disk.path!r}")
     if dtype and dtype not in ALLOWED_DEVICE_TYPES:
@@ -249,6 +257,8 @@ def _interface(data: dict[str, Any]) -> str:
 
 def _temperature(data: dict[str, Any]) -> int | None:
     temp = _int(data.get("temperature", {}).get("current"))
+    if temp == 0 and data.get("device", {}).get("protocol") == "SCSI":
+        return None  # en SCSI, smartctl écrit 0 quand la température n'est pas disponible
     if temp is not None:
         return temp
     return _int(data.get("nvme_smart_health_information_log", {}).get("temperature"))

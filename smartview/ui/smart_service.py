@@ -148,7 +148,8 @@ DEMO_DISKS: dict[str, tuple[str, str]] = {
     "/dev/sdb": ("sat", "sata_reallocated.json"),
     "/dev/sdc": ("sat", "sata_failing.json"),
     "/dev/sdd": ("sat", "sata_no_smart.json"),
-    # Bridge USB inconnu : échoue, puis réussit à la nouvelle tentative avec -d sat.
+    # Bridge USB inconnu (scan : « scsi », donc lecture sans -d) : échoue, puis
+    # réussit à la nouvelle tentative avec -d sat.
     "/dev/sde": ("scsi", "error_usb_bridge_unknown.json"),
     "/dev/sdf": ("sat", "error_permission_denied.json"),
     "/dev/nvme0": ("nvme", "nvme.json"),
@@ -184,7 +185,7 @@ class DemoRunner(CommandRunner):
             self.finished.emit(*pending)
 
     def _respond(self, argv: list[str]) -> tuple[int, str, str]:
-        if "--scan" in argv or "scan" in argv:
+        if "--scan-open" in argv or "scan" in argv:
             devices = [{"name": path, "info_name": path, "type": dtype, "protocol": ""}
                        for path, (dtype, _) in self._disks.items()]
             stdout = json.dumps({"smartctl": {"exit_status": 0}, "devices": devices})
