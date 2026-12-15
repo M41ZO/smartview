@@ -283,12 +283,26 @@ def test_title_sits_at_the_right_of_the_top_bar() -> None:
     window.close()
 
 
-def test_no_font_file_is_tracked_in_the_repository() -> None:
-    # Aucun fichier de police suivi par git (licences à vérifier au cas par cas).
-    import subprocess
+def test_font_files_only_in_package_and_with_ofl_license() -> None:
+    # Toute police du dépôt (suivie ou non) doit être dans smartview/fonts/,
+    # accompagnée de sa licence SIL OFL.
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True,
-                             check=True).stdout.splitlines()
-    assert not [f for f in tracked if f.lower().endswith((".ttf", ".otf", ".woff", ".woff2"))]
+    fonts = [p for p in root.rglob("*") if p.suffix.lower() in (".ttf", ".otf", ".woff", ".woff2")
+             and ".venv" not in p.parts and ".git" not in p.parts]
+    assert fonts, "la police du titre devrait être livrée"
+    for font in fonts:
+        assert font.parent == root / "smartview" / "fonts", font
+        assert "SIL Open Font License" in (font.parent / "OFL.txt").read_text()
+
+
+def test_bundled_title_font_is_loaded() -> None:
+    from smartview.ui import theme
+    from smartview.ui.widgets import AppTitle
+
+    assert theme.load_bundled_fonts() == ["UnifrakturMaguntia"]
+    assert theme.load_bundled_fonts() == ["UnifrakturMaguntia"]  # pas de double chargement
+    title = AppTitle()
+    assert title.font().family() == "UnifrakturMaguntia" and not title.font().bold()
+    assert title.text() == "SmartView"  # V majuscule

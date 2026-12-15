@@ -13,3 +13,4 @@ dist/
 *.otf
 *.woff
 *.woff2
+!smartview/fonts/*.ttf

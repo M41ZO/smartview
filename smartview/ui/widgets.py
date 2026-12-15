@@ -440,9 +440,9 @@ class NeuButton(QToolButton):
                          self.text())
 
 
-# Polices du titre, par ordre de préférence (police libre à choisir) ; si
-# aucune n'est disponible, police par défaut en gras.
-TITLE_FONT_FAMILIES: tuple[str, ...] = ()
+# Police du titre : UnifrakturMaguntia, livrée avec SmartView (SIL OFL 1.1,
+# chargée par theme.load_bundled_fonts). Repli : police par défaut en gras.
+TITLE_FONT_FAMILIES: tuple[str, ...] = ("UnifrakturMaguntia",)
 
 
 def title_font(base: QFont, point_size: float = 30) -> QFont:
@@ -451,7 +451,7 @@ def title_font(base: QFont, point_size: float = 30) -> QFont:
     family = next((f for f in TITLE_FONT_FAMILIES if f in available), None)
     if family is not None:
         font.setFamily(family)
-        font.setBold(False)
+        font.setBold(False)  # une seule graisse dessinée : pas de faux gras
     else:
         font.setBold(True)
     font.setPointSizeF(point_size)

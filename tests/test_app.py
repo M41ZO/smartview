@@ -54,7 +54,7 @@ def probe(*_args):
                   if w.isVisible() and w.windowTitle().startswith("SmartView"))
     print(theme.current().name, theme.current().background,
           window.palette().window().color().name(),
-          theme.current().accent in app.styleSheet())
+          theme.current().accent in app.styleSheet(), window.title.font().family())
     return 0
 
 QApplication.exec = probe  # pas de boucle d'événements : on inspecte puis on sort
@@ -69,10 +69,11 @@ def test_real_entry_point_applies_a_consistent_theme() -> None:
                             text=True, timeout=60,
                             env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
     assert result.returncode == 0, result.stderr
-    name, surfaces, window_bg, stylesheet_applied = result.stdout.split()
+    name, surfaces, window_bg, stylesheet_applied, title_font = result.stdout.split()
     assert name in ("light", "dark")
     assert window_bg == surfaces  # palette de la fenêtre = couleur des surfaces peintes
     assert stylesheet_applied == "True"  # feuille de style du thème (listes, tableau…)
+    assert title_font == "UnifrakturMaguntia"  # police livrée, chargée au démarrage
 
 
 DARK_SYSTEM_PROBE = r"""
@@ -99,7 +100,7 @@ def test_dark_system_gives_dark_theme_everywhere() -> None:
                             text=True, timeout=60,
                             env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
     assert result.returncode == 0, result.stderr
-    name, surfaces, window_bg, stylesheet_applied = result.stdout.split()
+    name, surfaces, window_bg, stylesheet_applied, _title_font = result.stdout.split()
     assert name == "dark"
     assert window_bg == surfaces
     assert stylesheet_applied == "True"

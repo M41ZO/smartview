@@ -13,9 +13,18 @@ pendant l'exécution), avec une palette propre à SmartView.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from importlib.resources import files
 
 from PySide6.QtCore import QObject, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath, QPalette
+from PySide6.QtGui import (
+    QColor,
+    QFontDatabase,
+    QGuiApplication,
+    QImage,
+    QPainter,
+    QPainterPath,
+    QPalette,
+)
 from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
 from smartview.core.models import HealthStatus, TemperatureLevel
@@ -166,6 +175,27 @@ def system_theme(app: QApplication) -> Theme:
     return DARK if app.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
 
 
+# Polices livrées dans smartview/fonts (licence SIL OFL 1.1, voir OFL.txt).
+BUNDLED_FONTS = ("UnifrakturMaguntia-Book.ttf",)
+_loaded_families: list[str] | None = None
+
+
+def load_bundled_fonts() -> list[str]:
+    """Charge les polices du paquet (une seule fois) ; renvoie leurs familles.
+
+    Chargement depuis les octets : fonctionne aussi depuis un paquet installé.
+    """
+    global _loaded_families
+    if _loaded_families is None:
+        _loaded_families = []
+        for name in BUNDLED_FONTS:
+            data = (files("smartview.fonts") / name).read_bytes()
+            font_id = QFontDatabase.addApplicationFontFromData(data)
+            if font_id != -1:
+                _loaded_families += QFontDatabase.applicationFontFamilies(font_id)
+    return list(_loaded_families)
+
+
 def install(app: QApplication) -> None:
     """Applique le thème du système et suit ses changements.
 
@@ -174,6 +204,7 @@ def install(app: QApplication) -> None:
     avec la palette de SmartView (texte illisible). Le thème est détecté
     avant le passage au style Fusion, par simple précaution.
     """
+    load_bundled_fonts()
     detected = system_theme(app)
     app.setStyle("Fusion")  # rendu identique partout, piloté par notre palette
     apply(app, detected)

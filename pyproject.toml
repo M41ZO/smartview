@@ -21,6 +21,7 @@ include = ["smartview*"]
 
 [tool.setuptools.package-data]
 "smartview.demo_data" = ["*.json"]
+"smartview.fonts" = ["*.ttf", "OFL.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

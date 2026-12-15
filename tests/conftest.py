@@ -35,6 +35,7 @@ def qapp(tmp_path_factory: pytest.TempPathFactory) -> Iterator[QApplication]:
     from smartview.ui import theme
 
     app.setStyle("Fusion")
+    theme.load_bundled_fonts()
     theme.apply(app, theme.LIGHT)  # comme l'application, de façon déterministe
     yield app
 
