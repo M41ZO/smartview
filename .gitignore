@@ -22,3 +22,5 @@ debian/files
 debian/*.substvars
 debian/debhelper-build-stamp
 debian/*.log
+.pybuild/
+debian/*.debhelper

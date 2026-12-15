@@ -288,9 +288,14 @@ def test_font_files_only_in_package_and_with_ofl_license() -> None:
     # accompagnée de sa licence SIL OFL.
     from pathlib import Path
 
+    import subprocess
+
     root = Path(__file__).resolve().parent.parent
-    fonts = [p for p in root.rglob("*") if p.suffix.lower() in (".ttf", ".otf", ".woff", ".woff2")
-             and ".venv" not in p.parts and ".git" not in p.parts]
+    # Fichiers du projet selon git (suivis, ou nouveaux et non ignorés) : les
+    # artefacts de construction (build/, debian/smartview/…) ne comptent pas.
+    listed = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+                            cwd=root, capture_output=True, text=True, check=True).stdout.split()
+    fonts = [root / f for f in listed if f.lower().endswith((".ttf", ".otf", ".woff", ".woff2"))]
     assert fonts, "la police du titre devrait être livrée"
     for font in fonts:
         assert font.parent == root / "smartview" / "fonts", font
