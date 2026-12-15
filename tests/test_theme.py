@@ -129,3 +129,12 @@ def test_automatic_mode_follows_system_changes(qapp: QApplication,
     monkeypatch.setattr(theme, "system_theme", lambda _app: DARK)
     theme._on_system_scheme_changed(qapp)
     assert theme.current() is DARK
+
+
+
+def test_relief_and_hollow_edges_are_visible_enough() -> None:
+    # Demande utilisateur : délimitations « creusé » / « montant » un peu plus contrastées.
+    assert contrast_ratio(LIGHT.dark_shadow, LIGHT.background) >= 2.0
+    assert contrast_ratio(DARK.light_shadow, DARK.background) >= 1.35
+    assert contrast_ratio(DARK.dark_shadow, DARK.background) >= 1.3
+    assert theme.SHADOW_OFFSET == 6

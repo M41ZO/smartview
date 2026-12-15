@@ -47,7 +47,7 @@ class Theme:
 LIGHT = Theme(
     # Contrastes renforcés sur le fond clair : texte ≥ 13:1, secondaire ≥ 7:1,
     # états et températures ≥ 6:1 (vérifié par test).
-    name="light", background="#e4e9f0", light_shadow="#ffffff", dark_shadow="#a9b4c6",
+    name="light", background="#e4e9f0", light_shadow="#ffffff", dark_shadow="#98a4b8",
     text="#1e222a", muted="#444d58", accent="#2f6fd0",
     status_text={HealthStatus.GOOD: "#17569d", HealthStatus.CAUTION: "#704f00",
                  HealthStatus.BAD: "#a4231b", HealthStatus.UNKNOWN: "#444d58"},
@@ -55,7 +55,7 @@ LIGHT = Theme(
                       TemperatureLevel.HOT: "#a4231b", TemperatureLevel.UNKNOWN: "#444d58"},
 )
 DARK = Theme(
-    name="dark", background="#2b2f35", light_shadow="#383d44", dark_shadow="#1c1f23",
+    name="dark", background="#2b2f35", light_shadow="#40464f", dark_shadow="#15171a",
     text="#e3e6ea", muted="#a3abb6", accent="#3d8bfd",
     status_text={HealthStatus.GOOD: "#5aa2f5", HealthStatus.CAUTION: "#f2c230",
                  HealthStatus.BAD: "#ff6b6b", HealthStatus.UNKNOWN: "#a3abb6"},
@@ -262,7 +262,7 @@ def install(app: QApplication, initial_mode: str = "system") -> None:
 # --------------------------------------------------------------------------
 
 SHADOW_MARGIN = 10   # place réservée autour de la face pour les ombres
-SHADOW_OFFSET = 5    # décalage des ombres
+SHADOW_OFFSET = 6    # décalage des ombres
 SHADOW_BLUR = 6      # facteur de flou (réduction puis agrandissement lissés)
 
 _shadow_cache: dict[tuple[object, ...], QImage] = {}
