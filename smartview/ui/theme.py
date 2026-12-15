@@ -127,7 +127,9 @@ def palette_for(theme: Theme) -> QPalette:
 
 
 def stylesheet_for(theme: Theme) -> str:
-    """Feuille de style globale : infobulles, listes, barres de défilement, en-têtes."""
+    """Feuille de style globale : infobulles, listes, menus, barres de défilement, en-têtes."""
+    accent = QColor(theme.accent)
+    accent_soft = f"rgba({accent.red()}, {accent.green()}, {accent.blue()}, 46)"
     return f"""
 QToolTip {{ background: {theme.background}; color: {theme.text};
             border: 1px solid {theme.dark_shadow}; border-radius: 6px; padding: 6px; }}
@@ -148,6 +150,11 @@ QHeaderView::section {{ background: transparent; color: {theme.muted}; border: n
 QTableView {{ background: transparent; border: none; color: {theme.text};
     selection-background-color: {theme.accent}; selection-color: #ffffff; }}
 QStatusBar {{ color: {theme.muted}; }}
+QMenu {{ background: {theme.background}; color: {theme.text};
+         border: 1px solid {theme.dark_shadow}; border-radius: 10px; padding: 5px; }}
+QMenu::item {{ padding: 6px 18px 6px 28px; border-radius: 7px; }}
+QMenu::item:selected {{ background: {accent_soft}; color: {theme.text}; }}
+QMenu::indicator {{ width: 12px; height: 12px; left: 8px; }}
 """
 
 

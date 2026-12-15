@@ -22,7 +22,9 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import (
+    QActionGroup,
     QColor,
+    QContextMenuEvent,
     QEnterEvent,
     QFocusEvent,
     QFont,
@@ -41,6 +43,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QListView,
+    QMenu,
     QSizePolicy,
     QStyle,
     QStyledItemDelegate,
@@ -557,6 +560,17 @@ class AppTitle(QWidget):
         painter.end()
 
 
+class NeuMenu(QMenu):
+    """Menu aux coins arrondis : fenêtre transparente hors de l'arrondi (sinon
+    un fond carré reste visible derrière les coins)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        self.setWindowFlag(Qt.WindowType.NoDropShadowWindowHint, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+
 THEME_MODE_LABELS = {
     "system": "automatique (suit le système)",
     "light": "clair",
@@ -565,9 +579,11 @@ THEME_MODE_LABELS = {
 
 
 class ThemeButton(NeuButton):
-    """Petit bouton rond : automatique → clair → sombre → automatique.
+    """Petit bouton rond du thème.
 
-    Icône peinte (pas de police) : demi-disque, soleil ou croissant.
+    Clic : bascule l'apparence (clair <-> sombre), en un seul clic quel que
+    soit le mode de départ. Clic droit : menu Automatique / Clair / Sombre.
+    Icône peinte selon le mode : demi-disque, soleil ou croissant.
     """
 
     RADIUS = 15
@@ -579,7 +595,8 @@ class ThemeButton(NeuButton):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setAccessibleName("Thème")
-        self.clicked.connect(self.cycle)
+        self.clicked.connect(self.toggle_appearance)
+        notifier().changed.connect(self._refresh)
         self._refresh()
 
     def mode(self) -> str:
@@ -588,18 +605,38 @@ class ThemeButton(NeuButton):
     def content_size(self) -> QSize:
         return QSize(self.ICON, self.ICON)
 
-    def cycle(self) -> None:
-        order = THEME_MODES
-        next_mode = order[(order.index(theme_mode()) + 1) % len(order)]
+    def toggle_appearance(self) -> None:
+        """Passe à l'apparence opposée à celle affichée (mode forcé)."""
+        self.choose("light" if current().name == "dark" else "dark")
+
+    def choose(self, mode: str) -> None:
         app = QApplication.instance()
         if isinstance(app, QApplication):
-            set_theme_mode(app, next_mode)
+            set_theme_mode(app, mode)
         self._refresh()
-        self.modeChanged.emit(next_mode)
+        self.modeChanged.emit(mode)
+
+    def mode_menu(self) -> QMenu:
+        """Menu du clic droit : les trois modes, le mode courant coché."""
+        menu = NeuMenu(self)
+        group = QActionGroup(menu)
+        for mode in THEME_MODES:
+            action = menu.addAction(THEME_MODE_LABELS[mode].capitalize())
+            action.setCheckable(True)
+            action.setChecked(mode == theme_mode())
+            action.setData(mode)
+            group.addAction(action)
+            action.triggered.connect(lambda _checked=False, m=mode: self.choose(m))
+        return menu
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (API Qt)
+        self.mode_menu().exec(event.globalPos())
 
     def _refresh(self) -> None:
+        other = "clair" if current().name == "dark" else "sombre"
         self.setToolTip(f"Thème : {THEME_MODE_LABELS[theme_mode()]}\n"
-                        "Cliquer pour changer (automatique, clair, sombre)")
+                        f"Clic : passer en {other}\n"
+                        "Clic droit : automatique, clair ou sombre")
         self.update()
 
     def paint_content(self, painter: QPainter, face: QRectF, color: QColor) -> None:

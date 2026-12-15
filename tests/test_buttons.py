@@ -106,26 +106,47 @@ def test_neu_button_focus_ring_uses_accent(monkeypatch: pytest.MonkeyPatch) -> N
 
 # --- Bouton de thème ---------------------------------------------------------------------
 
-def test_theme_button_cycles_modes_and_reports_them() -> None:
+@pytest.mark.parametrize("system_dark", [False, True], ids=["système clair", "système sombre"])
+def test_every_click_switches_appearance(qapp, monkeypatch: pytest.MonkeyPatch,  # type: ignore[no-untyped-def]
+                                         system_dark: bool) -> None:
+    # Régression : système sombre, cycle automatique -> clair -> sombre -> automatique :
+    # depuis « sombre », il fallait deux clics pour revenir au clair.
+    from smartview.ui import theme
+    from smartview.ui.widgets import ThemeButton
+
+    monkeypatch.setattr(theme, "system_theme", lambda _app: theme.DARK if system_dark else theme.LIGHT)
+    theme.set_mode(qapp, "system")
+    button = ThemeButton()
+    seen: list[str] = []
+    button.modeChanged.connect(seen.append)
+    for _ in range(4):
+        before = theme.current()
+        button.click()
+        assert theme.current() is not before  # un clic = une apparence différente
+    first = "light" if system_dark else "dark"
+    second = "dark" if first == "light" else "light"
+    assert seen == [first, second, first, second]
+
+
+def test_right_click_menu_offers_the_three_modes(qapp) -> None:  # type: ignore[no-untyped-def]
+    from PySide6.QtCore import Qt
+
     from smartview.ui import theme
     from smartview.ui.widgets import ThemeButton
 
     button = ThemeButton()
     seen: list[str] = []
     button.modeChanged.connect(seen.append)
-    assert theme.mode() == "system" and "automatique" in button.toolTip()
-    images = [render(button)]
-    for expected in ("light", "dark", "system"):
-        button.click()
-        assert theme.mode() == expected
-        images.append(render(button))
-    assert seen == ["light", "dark", "system"]
-    assert theme.current() is theme.LIGHT  # automatique hors écran : clair
-    assert button.toolTip().splitlines()[0] == "Thème : automatique (suit le système)"
-    # Une icône différente par mode (demi-disque, soleil, croissant).
-    icons = [img.copy(img.rect().center().x() - 9, img.rect().center().y() - 9, 18, 18)
-             for img in images[:3]]
-    assert icons[0] != icons[1] != icons[2] != icons[0]
+    button.click()  # mode forcé
+    menu = button.mode_menu()
+    actions = menu.actions()
+    assert [a.data() for a in actions] == ["system", "light", "dark"]
+    assert [a.text() for a in actions] == ["Automatique (suit le système)", "Clair", "Sombre"]
+    assert [a.isChecked() for a in actions] == [False, False, True]  # « sombre » forcé
+    assert menu.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)  # coins arrondis
+    actions[0].trigger()
+    assert theme.mode() == "system" and seen[-1] == "system"
+    assert "Clic droit" in button.toolTip()
 
 
 def test_theme_button_is_small_and_next_to_title() -> None:
@@ -154,10 +175,12 @@ def test_theme_choice_is_saved(tmp_path) -> None:  # type: ignore[no-untyped-def
     settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
     window = MainWindow(SmartService(PendingRunner(), None, "/usr/sbin/smartctl"),
                         settings=settings)
+    window.theme_button.click()  # automatique (clair hors écran) -> sombre
+    assert settings.value(THEME_SETTING) == "dark"
     window.theme_button.click()
     assert settings.value(THEME_SETTING) == "light"
-    window.theme_button.click()
-    assert settings.value(THEME_SETTING) == "dark"
+    window.theme_button.mode_menu().actions()[0].trigger()
+    assert settings.value(THEME_SETTING) == "system"
     window.close()
 
 
