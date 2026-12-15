@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smartview"
+version = "0.1.0"
+description = "Affichage de l'état SMART des disques (smartctl) pour KDE et GNOME"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["PySide6>=6.5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.gui-scripts]
+smartview = "smartview.app:main"
+
+[tool.setuptools.packages.find]
+include = ["smartview*"]
+
+[tool.setuptools.package-data]
+"smartview.demo_data" = ["*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
