@@ -206,14 +206,22 @@ def test_usb_bridge_unknown_retries_with_sat() -> None:
 
 
 def test_parse_real_nvme_report() -> None:
-    disk = Disk("/dev/nvme0", "nvme", "NVMe")
+    # Vraie sortie : SK hynix BC511 derrière un adaptateur USB Realtek RTL9210,
+    # détecté seul par smartctl (-d sntrealtek), lu sans -d.
+    disk = Disk("/dev/sdc", "scsi", "SCSI")
     report = parse_report(disk, fixture_text("nvme.json"))
     assert report.kind is DriveKind.NVME
-    assert report.model and report.serial and report.firmware
-    assert report.capacity_bytes and report.capacity_bytes > 0
-    assert report.interface.startswith("NVMe")
-    assert report.temperature_c is not None
+    assert report.model == "BC511 NVMe SK hynix 256GB"
+    assert report.firmware == "11004101"
+    assert report.serial  # non vérifié en clair volontairement
+    assert report.capacity_bytes == 256_060_514_304
+    assert report.interface == "NVMe 1.3 (via sntrealtek)"
+    assert (report.temperature_c, report.power_on_hours, report.power_cycles) == (55, 5473, 662)
+    assert report.smart_available is True and report.smart_passed is True
     assert report.nvme_log is not None
+    assert (report.nvme_log.available_spare, report.nvme_log.available_spare_threshold,
+            report.nvme_log.percentage_used) == (100, 50, 1)
+    assert len(report.attributes) == 17
     assert report.attributes[0].name == "Critical Warning"
     assert all(a.value is None and a.threshold is None for a in report.attributes)
 

@@ -261,3 +261,27 @@ def test_nvme_issues_use_displayed_ids(changes: dict[str, int], attr_id: int,
     issues = assess(with_nvme(**changes)).attribute_issues
     assert set(issues) == {attr_id}
     assert issues[attr_id].status is status
+
+
+# --- NVMe réel (derrière un adaptateur USB) et cas dérivés ---------------------------------
+
+def test_real_nvme_is_good() -> None:
+    result = assess(real("nvme.json"))
+    assert result.status is HealthStatus.GOOD
+    assert result.reasons == () and result.attribute_issues == {}
+
+
+def test_nvme_critical_warning_is_bad_and_flags_its_row() -> None:
+    result = assess(real("nvme_failing.json"))
+    assert result.status is HealthStatus.BAD
+    assert "le test SMART global a échoué" in result.reasons
+    assert "avertissement critique NVMe (0x04)" in result.reasons
+    assert set(result.attribute_issues) == {1}  # « Avertissement critique »
+
+
+def test_worn_nvme_is_caution_and_flags_wear_and_media_errors() -> None:
+    result = assess(real("nvme_worn.json"))
+    assert result.status is HealthStatus.CAUTION
+    assert "usure : 95 %" in result.reasons
+    assert "erreurs média / intégrité : 2" in result.reasons
+    assert set(result.attribute_issues) == {5, 14}  # Usure (%), Erreurs média

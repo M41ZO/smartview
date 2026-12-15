@@ -86,3 +86,17 @@ def test_hot_fixture_is_too_hot_but_healthy() -> None:
     assert assess(hot).status is HealthStatus.GOOD
     t194 = next(a for a in hot.attributes if a.id == 194)
     assert t194.raw_value & 0xFF == 72 and t194.raw_string == "72 (Min/Max 4/72)"
+
+
+def test_real_nvme_temperature_uses_ssd_thresholds() -> None:
+    import json
+
+    from smartview.core.smartctl import parse_report
+
+    from .conftest import fixture_text
+
+    text = fixture_text("nvme.json")
+    report = parse_report(Disk("/dev/sdc", "scsi"), text, json.loads(text)["smartctl"]["exit_status"])
+    result = assess_temperature(report)
+    assert (result.celsius, result.profile) == (55, "SSD")
+    assert result.level is TemperatureLevel.NORMAL  # moins de 60 °C

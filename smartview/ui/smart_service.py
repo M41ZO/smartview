@@ -164,7 +164,9 @@ DEMO_DISKS: dict[str, tuple[str, str, dict[str, str]]] = {
     # Clé USB sans SMART (vraies sorties) : échoue avec -d sat, identité en -d scsi.
     "/dev/sdh": ("scsi", "usb_key.json", {"sat": "usb_key_sat.json",
                                           "scsi": "usb_key_scsi.json"}),
-    "/dev/nvme0": ("nvme", "nvme.json", {}),
+    # NVMe derrière un adaptateur USB Realtek (vraie sortie) : vu « scsi » au
+    # scan, lu sans -d (smartctl détecte seul -d sntrealtek).
+    "/dev/sdi": ("scsi", "nvme.json", {}),
 }
 
 

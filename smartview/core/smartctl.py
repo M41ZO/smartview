@@ -292,8 +292,8 @@ def _interface(data: dict[str, Any]) -> str:
     protocol = device.get("protocol", "")
     if protocol == "NVMe":
         version = data.get("nvme_version", {}).get("string", "")
-        return f"NVMe {version}".strip()
-    if protocol == "ATA":
+        text = f"NVMe {version}".strip()
+    elif protocol == "ATA":
         parts = [data.get("sata_version", {}).get("string", "") or "ATA"]
         speed = data.get("interface_speed", {})
         current = speed.get("current", {}).get("string")

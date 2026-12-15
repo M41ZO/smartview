@@ -81,11 +81,31 @@ def sata_hot(src: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def nvme_failing(src: dict[str, Any]) -> dict[str, Any]:
+    """NVMe en échec : avertissement critique « fiabilité dégradée » (bit 2, 0x04)."""
+    data = copy.deepcopy(src)
+    data["nvme_smart_health_information_log"]["critical_warning"] = 0x04
+    data["smart_status"] = {"passed": False, "nvme": {"value": 0x04}}
+    data["smartctl"]["exit_status"] = 0b0000_1000  # bit 3 : disque en échec
+    return data
+
+
+def nvme_worn(src: dict[str, Any]) -> dict[str, Any]:
+    """NVMe usé : 95 % de la durée de vie nominale, erreurs média enregistrées."""
+    data = copy.deepcopy(src)
+    log = data["nvme_smart_health_information_log"]
+    log.update(percentage_used=95, media_errors=2, num_err_log_entries=2)
+    data["smartctl"]["exit_status"] = 0b0100_0000  # bit 6 : journal d'erreurs non vide
+    return data
+
+
 CASES: dict[str, tuple[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
     "sata_failing.json": ("sata.json", sata_failing),
     "sata_reallocated.json": ("sata.json", sata_reallocated),
     "sata_no_smart.json": ("sata.json", sata_no_smart),
     "sata_hot.json": ("sata.json", sata_hot),
+    "nvme_failing.json": ("nvme.json", nvme_failing),
+    "nvme_worn.json": ("nvme.json", nvme_worn),
 }
 
 

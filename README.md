@@ -300,9 +300,9 @@ python -I tools/derive_fixtures.py
 
 ## Limites actuelles
 
-- **NVMe** : le parsing suit le format `nvme_smart_health_information_log` de
-  smartctl 7.x, mais il n'a pas encore été validé sur une vraie sortie
-  (aucune fixture NVMe réelle).
+- **NVMe** : validé sur une vraie sortie (SK hynix BC511 derrière un
+  adaptateur USB Realtek RTL9210, détecté par smartctl en `-d sntrealtek`),
+  mais pas encore sur un NVMe branché directement en PCIe.
 - RAID matériel (`megaraid`, `cciss`…) non pris en charge.
 - Linux uniquement.
 

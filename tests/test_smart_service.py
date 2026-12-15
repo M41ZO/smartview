@@ -69,6 +69,9 @@ def test_demo_refresh_full_flow() -> None:
         [("/dev/sdf", SmartErrorKind.PERMISSION_DENIED)]
     # Clé USB sans SMART : identité lue en -d scsi, état « Inconnu ».
     assert status["/dev/sdh"] is HealthStatus.UNKNOWN
+    # NVMe derrière un adaptateur USB (vraie sortie) : lu sans -d.
+    assert status["/dev/sdi"] is HealthStatus.GOOD
+    assert rec.reports["/dev/sdi"].interface == "NVMe 1.3 (via sntrealtek)"
     assert rec.reports["/dev/sdh"].model == "VendorC ProductCode"
 
     sde = [c for c in runner.commands if "/dev/sde" in c]
