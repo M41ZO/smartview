@@ -3,20 +3,15 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterator
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEventLoop, QTimer
+from PySide6.QtCore import QEventLoop, QTimer
 
-from smartview.core.models import Disk, HealthStatus, SmartError, SmartErrorKind, SmartReport
 from smartview.core.health import assess
+from smartview.core.models import Disk, HealthStatus, SmartError, SmartErrorKind, SmartReport
 from smartview.ui.smart_service import CommandRunner, DemoRunner, ProcessRunner, SmartService
 
-
-@pytest.fixture(scope="module", autouse=True)
-def qapp() -> Iterator[QCoreApplication]:
-    app = QCoreApplication.instance() or QCoreApplication([])
-    yield app  # type: ignore[misc]
+pytestmark = pytest.mark.usefixtures("qapp")
 
 
 def wait_until(predicate, timeout_ms: int = 5000) -> None:  # type: ignore[no-untyped-def]
