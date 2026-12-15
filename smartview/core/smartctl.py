@@ -26,6 +26,9 @@ from .models import (
 )
 
 HELPER_PATH = "/usr/libexec/smartview/smartview-helper"
+# Messages d'erreur du helper (stderr), reconnus ci-dessous.
+HELPER_ERROR_PREFIX = "smartview-helper:"
+HELPER_SMARTCTL_MISSING = "smartctl introuvable"
 PKEXEC = "pkexec"
 
 # Types acceptés pour -d. Doit rester identique à la liste blanche du helper
@@ -37,7 +40,8 @@ ALLOWED_DEVICE_TYPES: frozenset[str] = frozenset({
     "sntasmedia", "sntjmicron", "sntrealtek",
 })
 
-DEVICE_PATH_RE = re.compile(r"^/dev/(sd[a-z]{1,2}|nvme[0-9]{1,2}(n[0-9]{1,2})?|hd[a-z])$")
+# Utilisée avec fullmatch. Doit rester identique à celle du helper.
+DEVICE_PATH_RE = re.compile(r"/dev/(sd[a-z]{1,2}|nvme[0-9]{1,2}(n[0-9]{1,2})?|hd[a-z])")
 
 # Codes de sortie propres à pkexec (cf. man pkexec).
 PKEXEC_DISMISSED = 126
@@ -133,7 +137,9 @@ def _load(stdout: str, exit_code: int, stderr: str) -> dict[str, Any]:
         if "cannot run program" in err.lower() or "no such file" in err.lower():
             raise SmartError(SmartErrorKind.SMARTCTL_MISSING, err)
         raise SmartError(SmartErrorKind.AUTH_DENIED, err)
-    if err.startswith("smartview-helper:"):
+    if err.startswith(HELPER_ERROR_PREFIX):
+        if HELPER_SMARTCTL_MISSING in err:
+            raise SmartError(SmartErrorKind.SMARTCTL_MISSING, err)
         raise SmartError(SmartErrorKind.HELPER_REFUSED, err)
     raise SmartError(SmartErrorKind.INVALID_OUTPUT, err or f"code de sortie {exit_code}")
 

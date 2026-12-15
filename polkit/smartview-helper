@@ -1,0 +1,107 @@
+#!/usr/bin/python3 -I
+"""smartview-helper : lecture SMART en lecture seule, lancée en root par pkexec.
+
+Seules deux commandes sont acceptées :
+
+    smartview-helper scan
+        -> smartctl --scan-open --json
+    smartview-helper report /dev/<disque> [<type>]
+        -> smartctl -a --json [-d <type>] /dev/<disque>
+
+Sécurité :
+- installé dans /usr/libexec/smartview/, propriété de root, non modifiable ;
+- python -I (mode isolé) : PYTHONPATH, site utilisateur et dossier courant
+  ignorés ; seule la bibliothèque standard est importée ;
+- aucun argument commençant par « - » n'est accepté ; disque validé par
+  une regex stricte, puis par son type de fichier ; type -d en liste blanche ;
+- smartctl est appelé par son chemin absolu (propriété de root), via
+  execve : pas de shell, environnement minimal, code de retour inchangé.
+
+La liste blanche et la regex doivent rester identiques à celles de
+smartview/core/smartctl.py (vérifié par tests/test_helper.py).
+"""
+
+import os
+import re
+import stat
+import sys
+
+SMARTCTL_CANDIDATES = ("/usr/sbin/smartctl", "/usr/bin/smartctl")
+
+DEVICE_PATH_RE = re.compile(r"/dev/(sd[a-z]{1,2}|nvme[0-9]{1,2}(n[0-9]{1,2})?|hd[a-z])")
+
+ALLOWED_DEVICE_TYPES = frozenset({
+    "auto", "ata", "scsi", "nvme",
+    "sat", "sat,12", "sat,16", "sat,auto",
+    "usbcypress", "usbjmicron", "usbprolific", "usbsunplus",
+    "sntasmedia", "sntjmicron", "sntrealtek",
+})
+
+# LC_ALL=C : messages de smartctl en anglais, tels que SmartView les reconnaît.
+SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
+
+EXIT_REFUSED = 64  # EX_USAGE
+USAGE = "usage : smartview-helper scan | report /dev/<disque> [<type>]"
+
+
+class Refused(Exception):
+    pass
+
+
+def find_smartctl():
+    """Premier smartctl qui est un fichier régulier de root, non modifiable par d'autres."""
+    for path in SMARTCTL_CANDIDATES:
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        if (stat.S_ISREG(st.st_mode) and st.st_uid == 0
+                and not st.st_mode & (stat.S_IWGRP | stat.S_IWOTH)):
+            return path
+    raise Refused("smartctl introuvable (installez le paquet smartmontools)")
+
+
+def check_device(path):
+    if DEVICE_PATH_RE.fullmatch(path) is None:
+        raise Refused("périphérique refusé : %r" % path)
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return  # disque débranché : smartctl le signalera (« No such device »)
+    if stat.S_ISLNK(st.st_mode) or not (stat.S_ISBLK(st.st_mode) or stat.S_ISCHR(st.st_mode)):
+        raise Refused("pas un périphérique : %r" % path)
+
+
+def build_arguments(args):
+    """Arguments à passer à smartctl, ou Refused."""
+    for arg in args:
+        if arg.startswith("-"):
+            raise Refused("argument refusé : %r" % arg)
+    if args == ["scan"]:
+        return ["--scan-open", "--json"]
+    if len(args) in (2, 3) and args[0] == "report":
+        device = args[1]
+        check_device(device)
+        options = ["-a", "--json"]
+        if len(args) == 3:
+            if args[2] not in ALLOWED_DEVICE_TYPES:
+                raise Refused("type de disque refusé : %r" % args[2])
+            options += ["-d", args[2]]
+        return options + [device]
+    raise Refused(USAGE)
+
+
+def main(argv):
+    try:
+        arguments = build_arguments(argv[1:])
+        smartctl = find_smartctl()
+    except Refused as error:
+        print("smartview-helper: %s" % error, file=sys.stderr)
+        return EXIT_REFUSED
+    sys.stdout.flush()
+    os.execve(smartctl, ["smartctl"] + arguments, SAFE_ENV)
+    return 1  # jamais atteint : execve remplace le processus
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
