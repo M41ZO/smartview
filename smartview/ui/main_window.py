@@ -14,10 +14,10 @@ from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QComboBox,
+    QHBoxLayout,
     QLabel,
     QMainWindow,
     QStackedWidget,
-    QToolBar,
     QVBoxLayout,
     QWidget,
 )
@@ -34,7 +34,8 @@ from smartview.core.models import (
 
 from .disk_tab import DiskPage, DiskSelector
 from .smart_service import GLOBAL_ERRORS, SmartService
-from .widgets import MessageBar, describe_error
+from .theme import NeuSurface
+from .widgets import MessageBar, NeuButton, describe_error, muted
 
 # Erreurs qui signifient « ce disque n'est plus là » : bouton grisé.
 ABSENT_ERRORS = frozenset({SmartErrorKind.DEVICE_NOT_FOUND})
@@ -100,14 +101,21 @@ class MainWindow(QMainWindow):
         self.auto_timer.setSingleShot(True)  # reprogrammé après chaque lecture
         self.auto_timer.timeout.connect(self._on_auto_timer)
 
-        toolbar = QToolBar("Actions", self)
-        toolbar.setObjectName("mainToolBar")
-        toolbar.setMovable(False)
-        toolbar.addAction(self.refresh_action)
-        toolbar.addSeparator()
-        toolbar.addWidget(QLabel(" Rafraîchissement automatique : "))
-        toolbar.addWidget(self.auto_combo)
-        self.addToolBar(toolbar)
+        # Barre du haut : bouton en relief lié à l'action (F5, grisé pendant une
+        # lecture), choix de l'intervalle dans une pastille en creux.
+        self.addAction(self.refresh_action)  # raccourci actif dans toute la fenêtre
+        self.refresh_button = NeuButton()
+        self.refresh_button.setDefaultAction(self.refresh_action)
+        self.auto_box = NeuSurface(inset=True, radius=16, padding=(14, 2))
+        auto_layout = QHBoxLayout(self.auto_box)
+        auto_layout.setSpacing(6)
+        auto_layout.addWidget(muted(QLabel("Rafraîchissement automatique")))
+        auto_layout.addWidget(self.auto_combo)
+        top_bar = QHBoxLayout()
+        top_bar.setSpacing(6)
+        top_bar.addWidget(self.refresh_button)
+        top_bar.addWidget(self.auto_box)
+        top_bar.addStretch(1)
 
         # Contenu
         self.global_message = MessageBar()
@@ -125,6 +133,9 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         layout = QVBoxLayout(central)
+        layout.setContentsMargins(10, 6, 10, 0)
+        layout.setSpacing(2)
+        layout.addLayout(top_bar)
         layout.addWidget(self.demo_message)
         layout.addWidget(self.global_message)
         layout.addWidget(self.selector)

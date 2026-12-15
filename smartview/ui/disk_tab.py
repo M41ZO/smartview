@@ -11,7 +11,8 @@ la sélection et le défilement de chacun.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFormLayout,
@@ -20,7 +21,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QScrollArea,
     QSizePolicy,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -29,44 +29,96 @@ from smartview.core.models import HealthAssessment, HealthStatus, SmartError, Sm
 from smartview.core.temperature import assess_temperature
 
 from .attributes_table import AttributesTable
+from .theme import NeuSurface, current
 from .widgets import (
     NO_VALUE,
     STATUS_STYLES,
     HealthIndicator,
     MessageBar,
+    NeuButton,
     TemperatureDisplay,
     format_capacity,
     format_count,
     format_temperature,
     muted,
-    status_icon,
 )
-from .theme import NeuSurface
 
 
 TILE_WIDTH = 260  # face de 240 px + marges des ombres
 
 
-class DiskButton(QToolButton):
+class DiskButton(NeuButton):
+    """Bouton d'un disque : pastille d'état, état + température, chemin.
+
+    En relief au repos, en creux quand il est sélectionné, plat et grisé
+    quand le disque est absent du dernier scan.
+    """
+
+    RADIUS = 14
+    PADDING = (14, 8)
+    DOT = 10
+
     def __init__(self, path: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.path = path
         self.setCheckable(True)
-        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.setIconSize(QSize(16, 16))
-        self.setMinimumWidth(130)
-        self.setAutoRaise(True)
+        self._status: HealthStatus | None = None
         self.update_state(None, None, present=True)
+
+    @property
+    def status(self) -> HealthStatus | None:
+        return self._status
 
     def update_state(self, status: HealthStatus | None, temperature: int | None,
                      present: bool, model: str = "") -> None:
+        self._status = status
         label = STATUS_STYLES[status].label if status else NO_VALUE
-        self.setIcon(status_icon(status or HealthStatus.UNKNOWN))
         temp = format_temperature(temperature) if temperature is not None else ""
         self.setText(f"{label}  {temp}".rstrip() + f"\n{self.path}")
         self.setEnabled(present)
         tooltip = f"{model}\n{self.path}" if model else self.path
         self.setToolTip(tooltip if present else f"{tooltip}\nAbsent du dernier scan")
+        self.updateGeometry()
+        self.update()
+
+    def _lines(self) -> tuple[str, str]:
+        first, _, second = self.text().partition("\n")
+        return first, second
+
+    def _bold_font(self) -> QFont:
+        font = QFont(self.font())
+        font.setBold(True)
+        return font
+
+    def content_size(self) -> QSize:
+        first, second = self._lines()
+        bold, metrics = QFontMetrics(self._bold_font()), self.fontMetrics()
+        width = max(bold.horizontalAdvance(first), metrics.horizontalAdvance(second))
+        return QSize(self.DOT + 10 + width + 4, 2 * metrics.height() + 2)
+
+    def paint_content(self, painter: QPainter, face: QRectF, color: QColor) -> None:
+        theme = current()
+        first, second = self._lines()
+        horizontal, _ = self.PADDING
+        x = face.left() + horizontal
+        dot = QColor(STATUS_STYLES[self._status or HealthStatus.UNKNOWN].background)
+        if not self.isEnabled():
+            dot.setAlpha(110)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(dot)
+        painter.drawEllipse(QRectF(x, face.center().y() - self.DOT / 2, self.DOT, self.DOT))
+
+        text_x = x + self.DOT + 10
+        line = self.fontMetrics().height()
+        top = face.center().y() - line - 1
+        painter.setFont(self._bold_font() if self.isChecked() else self.font())
+        painter.setPen(color)
+        painter.drawText(QRectF(text_x, top, face.right() - text_x, line),
+                         int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), first)
+        painter.setFont(self.font())
+        painter.setPen(QColor(theme.muted))
+        painter.drawText(QRectF(text_x, top + line + 2, face.right() - text_x, line),
+                         int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), second)
 
 
 class DiskSelector(QScrollArea):

@@ -10,9 +10,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from smartview.core.models import (
     HealthAssessment,
@@ -24,7 +31,7 @@ from smartview.core.models import (
 )
 from smartview.core.temperature import temperature_ranges
 
-from .theme import NeuSurface, current, notifier
+from .theme import SHADOW_MARGIN, NeuSurface, current, notifier, paint_surface
 
 NO_VALUE = "—"
 
@@ -358,3 +365,66 @@ class TemperatureDisplay(_Tile):
         color = current().temperature_text[self._level] if known else None
         self._set_value_color(color)
         self.detail_label.setStyleSheet(f"color: {color};" if color else "")
+
+
+class NeuButton(QToolButton):
+    """Bouton néomorphique : en relief, en creux quand enfoncé ou sélectionné,
+    plat et grisé quand désactivé. Les sous-classes dessinent leur contenu."""
+
+    RADIUS = 16
+    PADDING = (16, 8)  # horizontal, vertical (sur la face)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        notifier().changed.connect(self.update)
+
+    def face(self) -> QRectF:
+        return QRectF(self.rect()).adjusted(SHADOW_MARGIN, SHADOW_MARGIN,
+                                            -SHADOW_MARGIN, -SHADOW_MARGIN)
+
+    def is_pressed(self) -> bool:
+        return self.isDown() or self.isChecked()
+
+    def content_size(self) -> QSize:
+        metrics = self.fontMetrics()
+        icon = 0 if self.icon().isNull() else 18 + 8
+        return QSize(icon + metrics.horizontalAdvance(self.text()), max(metrics.height(), 18))
+
+    def sizeHint(self) -> QSize:  # noqa: N802 (API Qt)
+        content = self.content_size()
+        horizontal, vertical = self.PADDING
+        return QSize(content.width() + 2 * (SHADOW_MARGIN + horizontal),
+                     content.height() + 2 * (SHADOW_MARGIN + vertical))
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 (API Qt)
+        return self.sizeHint()
+
+    def paintEvent(self, _event: object) -> None:  # noqa: N802 (API Qt)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        theme = current()
+        if self.isEnabled():
+            paint_surface(painter, self, self.RADIUS, inset=self.is_pressed())
+        face = self.face()
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(theme.accent), 1.5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(face.adjusted(1, 1, -1, -1), self.RADIUS, self.RADIUS)
+        self.paint_content(painter, face, QColor(theme.text if self.isEnabled() else theme.muted))
+        painter.end()
+
+    def paint_content(self, painter: QPainter, face: QRectF, color: QColor) -> None:
+        """Contenu par défaut : icône éventuelle + texte, centrés."""
+        content = self.content_size()
+        x = face.center().x() - content.width() / 2
+        if not self.icon().isNull():
+            mode = QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled
+            pixmap = self.icon().pixmap(18, 18, mode)
+            painter.drawPixmap(round(x), round(face.center().y() - 9), pixmap)
+            x += 18 + 8
+        painter.setPen(color)
+        painter.drawText(QRectF(x, face.top(), content.width(), face.height()),
+                         int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                         self.text())
