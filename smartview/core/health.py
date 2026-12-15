@@ -7,6 +7,7 @@ mettre en évidence sans dupliquer les règles.
 
 from __future__ import annotations
 
+from .attributes import attribute_label
 from .models import (
     AttributeIssue,
     HealthAssessment,
@@ -72,7 +73,7 @@ def assess(report: SmartReport) -> HealthAssessment:
         found.add(CAUTION, "smartctl signale un attribut passé sous son seuil par le passé")
 
     for attr in report.attributes:
-        label = f"{attr.id} ({attr.name})"
+        label = f"{attr.id} ({attribute_label(attr)})"
         if (attr.prefailure and attr.value is not None and attr.threshold
                 and attr.value <= attr.threshold):
             found.add(BAD, f"attribut pre-fail {label} au seuil : {attr.value}\u00a0≤\u00a0{attr.threshold}",
