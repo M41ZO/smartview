@@ -240,8 +240,10 @@ constructeur. Pour les modifier, éditez `TEMPERATURE_THRESHOLDS` dans
 | *Autorisation refusée par polkit* | Votre compte n'est pas administrateur et n'est pas membre du groupe `smartview`. |
 | *Permission refusée à l'ouverture du disque* | smartctl a été lancé sans droits root. Vérifiez l'installation polkit (`status`). |
 | *Périphérique USB sans accès SMART* | La clé ou le boîtier USB ne répond ni en `-d sat`, ni en `-d scsi`. C'est courant pour les clés USB : il n'y a rien à corriger. |
-| *Disque introuvable* | Le disque a été débranché. Son bouton est grisé jusqu'à son retour. |
 | *Requête refusée par smartview-helper* | Type de disque non pris en charge (RAID matériel, par exemple). |
+
+Un disque débranché est retiré de la liste au rafraîchissement suivant, sans
+message d'erreur. Il réapparaît s'il est rebranché.
 
 ## Architecture
 

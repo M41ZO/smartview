@@ -39,7 +39,7 @@ def shadow_pixels(image: QImage) -> tuple[int, int]:
 
 def test_disk_button_text_and_size() -> None:
     button = DiskButton("/dev/sda")
-    button.update_state(HealthStatus.GOOD, 27, present=True, model="SanDisk")
+    button.update_state(HealthStatus.GOOD, 27, model="SanDisk")
     assert button.text().splitlines()[0].startswith("Bon")
     assert button.text().splitlines()[1] == "/dev/sda"
     hint = button.sizeHint()
@@ -51,7 +51,7 @@ def test_disk_button_text_and_size() -> None:
 
 def test_disk_button_raised_then_inset_when_selected() -> None:
     button = DiskButton("/dev/sda")
-    button.update_state(HealthStatus.GOOD, 27, present=True)
+    button.update_state(HealthStatus.GOOD, 27)
     light, dark = shadow_pixels(render(button))
     background = QImage(1, 1, QImage.Format.Format_ARGB32)
     background.fill(LIGHT.background)
@@ -63,13 +63,11 @@ def test_disk_button_raised_then_inset_when_selected() -> None:
     assert (light_checked, dark_checked) == (bg, bg)  # en creux : rien hors de la face
 
 
-def test_absent_disk_button_is_flat_and_disabled() -> None:
+def test_disabled_button_is_flat() -> None:
     button = DiskButton("/dev/sdb")
-    button.update_state(None, None, present=False)
-    assert not button.isEnabled()
-    assert "Absent du dernier scan" in button.toolTip()
-    image = render(button)
-    light, dark = shadow_pixels(image)
+    button.update_state(None, None)
+    button.setEnabled(False)
+    light, dark = shadow_pixels(render(button))
     assert light == dark  # plat : aucune ombre
 
 
@@ -245,7 +243,7 @@ def test_hover_subtly_lightens_the_face(qapp, dark: bool) -> None:  # type: igno
     if dark:
         theme.apply(qapp, theme.DARK)
     button = DiskButton("/dev/sda")
-    button.update_state(HealthStatus.GOOD, 27, present=True)
+    button.update_state(HealthStatus.GOOD, 27)
     resting = _face_center_lightness(render(button))
     _send_enter(button)
     process_events(theme.HOVER_DURATION_MS + 150)
@@ -263,7 +261,8 @@ def test_disabled_button_has_no_hover_effect() -> None:
     from .qt_helpers import process_events
 
     button = DiskButton("/dev/sdb")
-    button.update_state(None, None, present=False)
+    button.update_state(None, None)
+    button.setEnabled(False)
     resting = render(button)
     _send_enter(button)
     process_events(theme.HOVER_DURATION_MS + 150)

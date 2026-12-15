@@ -114,6 +114,7 @@ def test_refresh_action_reenabled_after_read(make_window) -> None:  # type: igno
 # --- Disque qui disparaît ------------------------------------------------------------
 
 def test_disk_disappears_between_refreshes(make_window) -> None:  # type: ignore[no-untyped-def]
+    # Demande utilisateur : un disque disparu est retiré, pas grisé.
     runner = ScriptedRunner([
         scan("/dev/sda", "/dev/sdb"), report("sata.json"), report("sata_reallocated.json"),
         scan("/dev/sda"), report("sata.json"),
@@ -122,21 +123,21 @@ def test_disk_disappears_between_refreshes(make_window) -> None:  # type: ignore
     window = make_window(runner)
     refresh_and_wait(window)
     window.selector.select("/dev/sdb")
+    stack_size = window.stack.count()
 
     refresh_and_wait(window)  # /dev/sdb débranché
-    button = window.selector.button("/dev/sdb")
-    page = window.pages["/dev/sdb"]
-    assert not button.isEnabled()
-    assert not page.message.isHidden()
-    assert ERROR_MESSAGES[SmartErrorKind.DEVICE_NOT_FOUND] in page.message.label.text()
-    assert "lecture précédente" in page.message.label.text()
-    assert page.health.status is HealthStatus.CAUTION  # dernières données conservées
-    assert window.selector.button("/dev/sda").isEnabled()
+    assert window.selector.paths() == ["/dev/sda"]
+    assert window.selector.button("/dev/sdb") is None
+    assert "/dev/sdb" not in window.pages and "/dev/sdb" not in window.states
+    assert window.stack.count() == stack_size - 1
+    # Il était sélectionné : on passe au premier disque restant.
+    assert window.selector.current() == "/dev/sda"
+    assert window.stack.currentWidget() is window.pages["/dev/sda"]
 
-    refresh_and_wait(window)  # rebranché
-    assert button.isEnabled()
-    assert page.message.isHidden()
-    assert window.states["/dev/sdb"].error is None
+    refresh_and_wait(window)  # rebranché : il réapparaît
+    assert window.selector.paths() == ["/dev/sda", "/dev/sdb"]
+    assert window.states["/dev/sdb"].assessment is not None
+    assert window.selector.button("/dev/sdb").isEnabled()
 
 
 def test_disk_disappears_between_scan_and_read(make_window) -> None:  # type: ignore[no-untyped-def]
@@ -145,10 +146,19 @@ def test_disk_disappears_between_scan_and_read(make_window) -> None:  # type: ig
                              report("error_device_not_found.json", 2)])
     window = make_window(runner)
     refresh_and_wait(window)
-    assert not window.selector.button("/dev/sdz").isEnabled()
-    assert window.selector.button("/dev/sdz").text().startswith("Inconnu")
-    assert not window.pages["/dev/sdz"].message.isHidden()
+    assert window.selector.paths() == ["/dev/sda"]
+    assert "/dev/sdz" not in window.pages
+    assert window.global_message.isHidden()  # pas d'erreur affichée pour un disque parti
     assert window.states["/dev/sda"].assessment is not None
+
+
+def test_last_disk_disappearing_shows_placeholder(make_window) -> None:  # type: ignore[no-untyped-def]
+    runner = ScriptedRunner([scan("/dev/sda"), report("sata.json"), scan()])
+    window = make_window(runner)
+    refresh_and_wait(window)
+    refresh_and_wait(window)
+    assert window.selector.paths() == []
+    assert window.stack.currentWidget() is window.placeholder
 
 
 # --- Erreurs globales --------------------------------------------------------------------

@@ -50,8 +50,8 @@ TILE_WIDTH = 260  # face de 240 px + marges des ombres
 class DiskButton(NeuButton):
     """Bouton d'un disque : pastille d'état, état + température, chemin.
 
-    En relief au repos, en creux quand il est sélectionné, plat et grisé
-    quand le disque est absent du dernier scan.
+    En relief au repos, en creux quand il est sélectionné. Un disque disparu
+    n'a plus de bouton (voir MainWindow._remove_disk).
     """
 
     RADIUS = 14
@@ -63,21 +63,19 @@ class DiskButton(NeuButton):
         self.path = path
         self.setCheckable(True)
         self._status: HealthStatus | None = None
-        self.update_state(None, None, present=True)
+        self.update_state(None, None)
 
     @property
     def status(self) -> HealthStatus | None:
         return self._status
 
     def update_state(self, status: HealthStatus | None, temperature: int | None,
-                     present: bool, model: str = "") -> None:
+                     model: str = "") -> None:
         self._status = status
         label = STATUS_STYLES[status].label if status else NO_VALUE
         temp = format_temperature(temperature) if temperature is not None else ""
         self.setText(f"{label}  {temp}".rstrip() + f"\n{self.path}")
-        self.setEnabled(present)
-        tooltip = f"{model}\n{self.path}" if model else self.path
-        self.setToolTip(tooltip if present else f"{tooltip}\nAbsent du dernier scan")
+        self.setToolTip(f"{model}\n{self.path}" if model else self.path)
         self.updateGeometry()
         self.update()
 
@@ -163,6 +161,16 @@ class DiskSelector(QScrollArea):
             self._group.addButton(button)
             self._layout.insertWidget(self._layout.count() - 1, button)  # avant le stretch
         return button
+
+    def remove(self, path: str) -> None:
+        """Retire le bouton d'un disque disparu."""
+        button = self._buttons.pop(path, None)
+        if button is None:
+            return
+        self._group.removeButton(button)
+        self._layout.removeWidget(button)
+        button.hide()
+        button.deleteLater()
 
     def current(self) -> str | None:
         checked = self._group.checkedButton()

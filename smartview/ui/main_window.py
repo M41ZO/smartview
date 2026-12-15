@@ -43,7 +43,7 @@ from .widgets import (
     muted,
 )
 
-# Erreurs qui signifient « ce disque n'est plus là » : bouton grisé.
+# Erreurs qui signifient « ce disque n'est plus là » : il est retiré.
 ABSENT_ERRORS = frozenset({SmartErrorKind.DEVICE_NOT_FOUND})
 
 SHUTDOWN_WAIT_MS = 5000
@@ -71,7 +71,6 @@ class DiskState:
     report: SmartReport | None = None
     assessment: HealthAssessment | None = None
     error: SmartError | None = None
-    present: bool = True
 
 
 class MainWindow(QMainWindow):
@@ -245,21 +244,11 @@ class MainWindow(QMainWindow):
                 self.stack.addWidget(page)
             else:
                 state.disk = disk
-                state.present = True
-                if state.error is not None and state.error.kind in ABSENT_ERRORS:
-                    state.error = None  # le disque est revenu
             self._update_disk(disk.path)
-        # Disques connus absents de ce scan : grisés, avec un message.
-        for path, state in self.states.items():
-            if path not in seen and state.present:
-                state.present = False
-                state.error = SmartError(SmartErrorKind.DEVICE_NOT_FOUND,
-                                         "absent du dernier scan")
-                self._update_disk(path)
-        if self.selector.current() is None:
-            first = next((d.path for d in disks), None)
-            if first is not None:
-                self.selector.select(first)
+        # Disques connus absents de ce scan : retirés.
+        for path in [p for p in self.states if p not in seen]:
+            self._remove_disk(path)
+        self._ensure_selection()
 
     def _on_report(self, disk: Disk, report: SmartReport) -> None:
         state = self.states.get(disk.path)
@@ -268,7 +257,6 @@ class MainWindow(QMainWindow):
         state.report = report
         state.assessment = assess(report)
         state.error = None
-        state.present = True
         self._update_disk(disk.path)
 
     def _on_failed(self, disk: Disk | None, error: SmartError) -> None:
@@ -283,9 +271,11 @@ class MainWindow(QMainWindow):
         state = self.states.get(disk.path)
         if state is None:
             return
+        if error.kind in ABSENT_ERRORS:  # débranché entre le scan et la lecture
+            self._remove_disk(disk.path)
+            self._ensure_selection()
+            return
         state.error = error
-        if error.kind in ABSENT_ERRORS:
-            state.present = False
         self._update_disk(disk.path)
 
     # --- Affichage ---------------------------------------------------------------------
@@ -303,8 +293,26 @@ class MainWindow(QMainWindow):
         button = self.selector.ensure(path)
         button.update_state(status,
                             state.report.temperature_c if state.report else None,
-                            present=state.present,
                             model=state.report.model if state.report else "")
+
+    def _remove_disk(self, path: str) -> None:
+        """Retire un disque disparu : bouton, page et état."""
+        self.states.pop(path, None)
+        page = self.pages.pop(path, None)
+        if page is not None:
+            self.stack.removeWidget(page)
+            page.deleteLater()
+        self.selector.remove(path)
+
+    def _ensure_selection(self) -> None:
+        """Un disque est toujours sélectionné s'il en reste ; sinon, message d'attente."""
+        if self.selector.current() in self.pages:
+            return
+        first = next(iter(self.selector.paths()), None)
+        if first is not None:
+            self.selector.select(first)
+        else:
+            self.stack.setCurrentWidget(self.placeholder)
 
     def _show_disk(self, path: str) -> None:
         page = self.pages.get(path)
