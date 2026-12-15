@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=SmartView
+GenericName=Disk Health
+GenericName[fr]=Santé des disques
+Comment=Show the SMART status of disks
+Comment[fr]=Afficher l'état SMART des disques
+Exec=smartview
+TryExec=smartview
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Monitor;Qt;
+Keywords=SMART;disk;drive;health;smartctl;
+Keywords[fr]=SMART;disque;santé;température;smartctl;
+StartupNotify=true

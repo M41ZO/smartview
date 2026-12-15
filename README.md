@@ -1,10 +1,91 @@
 # SmartView
 
-Affichage de l'état SMART des disques sous Linux (KDE, GNOME), basé sur
-`smartctl --json` (smartmontools) et Qt (PySide6).
+Affichage de l'état SMART des disques sous Linux (KDE, GNOME), dans l'esprit
+de CrystalDiskInfo. SmartView s'appuie sur `smartctl --json` (smartmontools)
+et Qt 6 (PySide6).
 
-> Projet en cours de développement : la documentation complète
-> (installation, polkit, lancement) arrivera avec la première version.
+- Un bouton par disque, avec pastille d'état, température et chemin.
+- Pour chaque disque :
+  - état global (**Bon**, **Attention**, **Mauvais** ou **Inconnu**) avec ses
+    raisons ;
+  - température ;
+  - modèle, numéro de série, firmware, capacité, interface ;
+  - heures de fonctionnement et nombre de démarrages ;
+  - tableau des attributs SMART, triable, où les lignes qui expliquent
+    l'état sont surlignées.
+- Disques SATA HDD, SATA SSD et NVMe. Les disques derrière un adaptateur USB
+  sont relus avec `-d sat` si nécessaire.
+- Rafraîchissement manuel (F5) ou automatique (1, 5, 15 ou 60 min), avec
+  mémorisation du choix.
+- Mode `--demo` : données d'exemple, sans root ni matériel.
+
+## Installation (Debian / Ubuntu)
+
+### 1. Dépendances système
+
+```sh
+sudo apt install smartmontools python3-venv
+```
+
+Python 3.11 ou plus récent est requis.
+
+### 2. SmartView
+
+Depuis le dossier du projet, choisissez l'une des deux méthodes.
+
+**Avec pipx** (commande `smartview` disponible dans `~/.local/bin`) :
+
+```sh
+sudo apt install pipx
+pipx install .
+```
+
+**Avec un venv** dans le dossier du projet :
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install .
+```
+
+### 3. Droits de lecture SMART (polkit)
+
+```sh
+sudo ./polkit/smartview-polkit.sh install
+```
+
+Voir la section [Droits root et polkit](#droits-root-et-polkit), et l'option
+`--group` pour lire le SMART sans mot de passe.
+
+### 4. Entrée dans le menu des applications
+
+Avec pipx :
+
+```sh
+install -Dm644 data/smartview.desktop ~/.local/share/applications/smartview.desktop
+```
+
+Avec le venv, le chemin de la commande doit être absolu :
+
+```sh
+mkdir -p ~/.local/share/applications
+sed -E "s#^(Exec|TryExec)=smartview\$#\1=$PWD/.venv/bin/smartview#" \
+    data/smartview.desktop > ~/.local/share/applications/smartview.desktop
+```
+
+SmartView apparaît alors dans la catégorie *Système* du menu (KDE et GNOME).
+
+## Lancement
+
+```sh
+smartview                 # avec pipx
+.venv/bin/smartview       # avec le venv
+smartview --demo          # données d'exemple, sans root ni disque
+python -m smartview       # équivalent, depuis un environnement où SmartView est installé
+```
+
+Au démarrage, SmartView liste les disques puis lit leur rapport SMART, l'un
+après l'autre, sans jamais bloquer la fenêtre. Le bouton *Rafraîchir* (F5)
+relance une lecture complète.
 
 ## Droits root et polkit
 
@@ -17,14 +98,17 @@ lecture SMART est exécutée en root, via `pkexec`.
 sudo ./polkit/smartview-polkit.sh install
 ```
 
-Installe `/usr/libexec/smartview/smartview-helper` (propriété de root) et
-l'action polkit `org.smartview.read-smart`. Le helper n'accepte que deux
-commandes en lecture seule (`scan` et `report /dev/<disque> [<type>]`) et
-refuse tout autre argument. Le mot de passe administrateur est demandé, puis
-l'autorisation est gardée environ 5 minutes (`auth_admin_keep`).
+Cette commande installe `/usr/libexec/smartview/smartview-helper`
+(propriété de root) et l'action polkit `org.smartview.read-smart`.
 
-Sans le helper, SmartView utilise `pkexec smartctl` directement : le mot de
-passe est alors demandé à chaque appel (scan, puis chaque disque).
+Le helper n'accepte que deux commandes, en lecture seule :
+`scan` et `report /dev/<disque> [<type>]`. Il refuse tout autre argument.
+
+Le mot de passe administrateur est demandé, puis l'autorisation est gardée
+environ 5 minutes (`auth_admin_keep`).
+
+Sans le helper, SmartView utilise `pkexec smartctl` directement. Le mot de
+passe est alors demandé à chaque appel : au scan, puis pour chaque disque.
 
 ### Option : lecture sans mot de passe (groupe smartview)
 
@@ -33,15 +117,17 @@ sudo ./polkit/smartview-polkit.sh install --group
 sudo usermod -aG smartview "$USER"
 ```
 
-Crée le groupe dédié `smartview` et la règle
-`/etc/polkit-1/rules.d/50-smartview.rules`. **Les membres du groupe
-`smartview` lisent l'état SMART des disques sans mot de passe**, uniquement
-depuis une session locale active, et uniquement à travers smartview-helper
-(aucune autre action polkit n'est concernée).
+Ces commandes créent le groupe dédié `smartview` et la règle
+`/etc/polkit-1/rules.d/50-smartview.rules`.
+
+**Les membres du groupe `smartview` lisent l'état SMART des disques sans mot
+de passe.** La règle ne s'applique que :
+- depuis une session locale active ;
+- à travers smartview-helper (aucune autre action polkit n'est concernée).
 
 **Après `usermod`, déconnectez-vous puis reconnectez-vous** : l'appartenance à
-un groupe n'est prise en compte qu'à l'ouverture de session (`id` doit
-afficher `smartview`).
+un groupe n'est prise en compte qu'à l'ouverture de session. La commande `id`
+doit afficher `smartview`.
 
 ### Désinstallation et état
 
@@ -50,30 +136,127 @@ sudo ./polkit/smartview-polkit.sh uninstall   # retire helper, action, règle et
 ./polkit/smartview-polkit.sh status
 ```
 
-Les commandes sont idempotentes. Pour retirer seulement la règle de groupe :
-`uninstall` puis `install` (sans `--group`).
+Les commandes sont idempotentes. Pour retirer seulement la règle de groupe,
+lancez `uninstall`, puis `install` (sans `--group`).
 
 ### Limites connues de `auth_admin_keep`
 
-- L'autorisation est liée au **processus qui appelle pkexec** (polkit garde
+- **L'autorisation est liée au processus qui appelle pkexec.** polkit garde
   l'autorisation pour « la même action et le même sujet », et le sujet de
-  pkexec est son processus parent) : tous les appels faits par une même
-  instance de SmartView en profitent, mais elle est **perdue quand
-  SmartView redémarre**.
-- Elle **expire environ 5 minutes après avoir été obtenue** ; l'utiliser ne
+  pkexec est son processus parent. Tous les appels faits par une même instance
+  de SmartView en profitent, mais l'autorisation est **perdue quand SmartView
+  redémarre**.
+- **Elle expire environ 5 minutes après avoir été obtenue**, et l'utiliser ne
   la prolonge pas. Avec le rafraîchissement automatique, la fenêtre de mot de
-  passe réapparaît donc à peu près toutes les 5 minutes. Si elle est annulée,
-  le rafraîchissement automatique est suspendu jusqu'au prochain
-  rafraîchissement manuel. Pour un rafraîchissement automatique sans
-  interruption, utilisez l'option `--group`.
+  passe réapparaît donc à peu près toutes les 5 minutes.
+  - Si vous l'annulez, le rafraîchissement automatique est suspendu jusqu'au
+    prochain rafraîchissement manuel.
+  - Pour un rafraîchissement automatique sans interruption, utilisez l'option
+    `--group`.
 - `pkcheck --list-temp` affiche les autorisations temporaires de la session
   et leur heure d'expiration.
+
+## Lecture de l'état
+
+| État | Couleur | Conditions |
+|---|---|---|
+| **Mauvais** | rouge | Test SMART global en échec (ou bit 3 du code de retour) ; attribut *pre-fail* à son seuil ou en dessous (ou bit 4) ; NVMe : avertissement critique, ou réserve disponible sous son seuil |
+| **Attention** | jaune | Valeur brute non nulle pour un attribut surveillé ; attribut passé sous son seuil par le passé (ou bit 5) ; NVMe : erreurs média, ou usure ≥ 90 % |
+| **Inconnu** | gris | SMART absent ou désactivé, ou disque illisible |
+| **Bon** | bleu | Aucune des conditions ci-dessus |
+
+Les attributs surveillés (« Attention » dès que leur valeur brute est non
+nulle) sont listés dans `CAUTION_RAW_ATTRIBUTES` :
+
+| ID | Attribut |
+|---|---|
+| 5 | Secteurs réalloués |
+| 187 | Erreurs non corrigibles signalées |
+| 196 | Événements de réallocation |
+| 197 | Secteurs en attente de réallocation |
+| 198 | Secteurs non corrigibles hors ligne |
+
+Pour modifier la liste, éditez `CAUTION_RAW_ATTRIBUTES` dans
+`smartview/core/health.py`.
+
+L'attribut 188 (*Command Timeout*) est volontairement exclu. Sa valeur brute
+est un compteur cumulatif dont le format varie selon le constructeur, et elle
+n'est pas nulle sur des disques sains. Il reste affiché dans le tableau.
+
+La température est affichée telle que smartctl la fournit. Elle n'influence
+pas l'état.
+
+## Dépannage
+
+| Message | Cause probable / solution |
+|---|---|
+| *smartctl est introuvable* | `sudo apt install smartmontools` |
+| *Authentification annulée* | La fenêtre polkit a été fermée. Cliquez sur *Rafraîchir* pour réessayer. |
+| *Autorisation refusée par polkit* | Votre compte n'est pas administrateur et n'est pas membre du groupe `smartview`. |
+| *Permission refusée à l'ouverture du disque* | smartctl a été lancé sans droits root. Vérifiez l'installation polkit (`status`). |
+| *Adaptateur USB non reconnu* | Le boîtier USB ne transmet pas les commandes SMART, même avec `-d sat`. |
+| *Disque introuvable* | Le disque a été débranché. Son bouton est grisé jusqu'à son retour. |
+| *Requête refusée par smartview-helper* | Type de disque non pris en charge (RAID matériel, par exemple). |
+
+## Architecture
+
+```
+smartview/
+  core/            # sans Qt : testable seul
+    models.py      # dataclasses (Disk, SmartReport, SmartAttribute…), code de retour
+    smartctl.py    # commandes, parsing JSON (ATA et NVMe), classification des erreurs
+    health.py      # état Bon / Attention / Mauvais / Inconnu et attributs en cause
+  ui/
+    smart_service.py    # QProcess asynchrone, file d'attente, mode démo
+    widgets.py          # indicateur d'état, température, bandeaux
+    attributes_table.py # modèle Qt + tri (QSortFilterProxyModel)
+    disk_tab.py         # boutons de disques, page d'un disque
+    main_window.py      # fenêtre, rafraîchissement automatique
+  demo_data/       # vraies sorties de smartctl --json (mode démo et tests)
+  app.py           # point d'entrée, --demo, refus du root
+polkit/            # smartview-helper, action et règle polkit, script d'installation
+data/              # smartview.desktop
+tools/             # derive_fixtures.py
+tests/
+```
+
+Le core ne lance aucun processus. Il construit les commandes et interprète
+leur sortie. L'UI exécute smartctl dans des QProcess, un disque à la fois. Le
+mode démo passe par exactement le même chemin, mais lit des fichiers.
+
+Le code de retour de smartctl est interprété comme un champ de bits. Sa valeur
+est lue dans le JSON, ce qui la distingue des codes 126/127 de pkexec.
 
 ## Développement
 
 ```sh
 python3 -m venv .venv
-. .venv/bin/activate
-pip install -e '.[dev]'
-pytest
+.venv/bin/pip install -e '.[dev]'
+.venv/bin/pytest
 ```
+
+Les tests n'ont besoin ni de root, ni de disque, ni d'affichage (Qt en mode
+`offscreen`) :
+
+- les tests de l'UI s'exécutent avec des processus simulés ou de vrais
+  QProcess inoffensifs ;
+- la règle polkit est exécutée par Node.js, s'il est installé ;
+- le script d'installation est testé en root simulé (`unshare -r`), dans une
+  arborescence temporaire.
+
+Fixtures : `smartview/demo_data/` ne contient que de vraies sorties de
+smartctl. Les cas limites (disque en échec, secteurs réalloués, sans SMART,
+bridge USB inconnu) en sont dérivés par `tools/derive_fixtures.py`, qui ne
+modifie que les champs concernés :
+
+```sh
+python -I tools/derive_fixtures.py
+```
+
+## Limites actuelles
+
+- **NVMe** : le parsing suit le format `nvme_smart_health_information_log` de
+  smartctl 7.x, mais il n'a pas encore été validé sur une vraie sortie
+  (aucune fixture NVMe réelle).
+- RAID matériel (`megaraid`, `cciss`…) non pris en charge.
+- Linux uniquement.
