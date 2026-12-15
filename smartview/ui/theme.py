@@ -45,12 +45,14 @@ class Theme:
 
 
 LIGHT = Theme(
+    # Contrastes renforcés sur le fond clair : texte ≥ 13:1, secondaire ≥ 7:1,
+    # états et températures ≥ 6:1 (vérifié par test).
     name="light", background="#e4e9f0", light_shadow="#ffffff", dark_shadow="#a9b4c6",
-    text="#2e3440", muted="#56616f", accent="#2f6fd0",
-    status_text={HealthStatus.GOOD: "#1a62b3", HealthStatus.CAUTION: "#7a5600",
-                 HealthStatus.BAD: "#b3261e", HealthStatus.UNKNOWN: "#56616f"},
-    temperature_text={TemperatureLevel.NORMAL: "#1a7347", TemperatureLevel.WARM: "#7a5600",
-                      TemperatureLevel.HOT: "#b3261e", TemperatureLevel.UNKNOWN: "#56616f"},
+    text="#1e222a", muted="#444d58", accent="#2f6fd0",
+    status_text={HealthStatus.GOOD: "#17569d", HealthStatus.CAUTION: "#704f00",
+                 HealthStatus.BAD: "#a4231b", HealthStatus.UNKNOWN: "#444d58"},
+    temperature_text={TemperatureLevel.NORMAL: "#16623d", TemperatureLevel.WARM: "#704f00",
+                      TemperatureLevel.HOT: "#a4231b", TemperatureLevel.UNKNOWN: "#444d58"},
 )
 DARK = Theme(
     name="dark", background="#2b2f35", light_shadow="#383d44", dark_shadow="#1c1f23",

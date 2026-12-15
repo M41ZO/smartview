@@ -29,6 +29,15 @@ def test_text_colors_are_readable(t: Theme) -> None:
         assert contrast_ratio(color, t.background) >= 4.5, name
 
 
+def test_light_theme_has_reinforced_contrast() -> None:
+    # Demande utilisateur : plus de contraste en mode clair.
+    bg = LIGHT.background
+    assert contrast_ratio(LIGHT.text, bg) >= 13
+    assert contrast_ratio(LIGHT.muted, bg) >= 7
+    for color in [*LIGHT.status_text.values(), *LIGHT.temperature_text.values()]:
+        assert contrast_ratio(color, bg) >= 6, color
+
+
 @pytest.mark.parametrize("t", [LIGHT, DARK], ids=["clair", "sombre"])
 def test_every_status_and_level_has_a_color(t: Theme) -> None:
     assert set(t.status_text) == set(HealthStatus)
