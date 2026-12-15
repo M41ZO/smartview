@@ -8,11 +8,19 @@ fermeture (attente bornée, fenêtre déjà masquée).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence
-from PySide6.QtWidgets import QLabel, QMainWindow, QStackedWidget, QToolBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QLabel,
+    QMainWindow,
+    QStackedWidget,
+    QToolBar,
+    QVBoxLayout,
+    QWidget,
+)
 
 from smartview.core.health import assess
 from smartview.core.models import (
@@ -33,6 +41,21 @@ ABSENT_ERRORS = frozenset({SmartErrorKind.DEVICE_NOT_FOUND})
 
 SHUTDOWN_WAIT_MS = 5000
 
+# Rafraîchissement automatique : (minutes, libellé) ; 0 = désactivé.
+AUTO_REFRESH_CHOICES: tuple[tuple[int, str], ...] = (
+    (0, "Désactivé"),
+    (1, "Toutes les minutes"),
+    (5, "Toutes les 5 min"),
+    (15, "Toutes les 15 min"),
+    (60, "Toutes les heures"),
+)
+SETTINGS_AUTO_REFRESH = "auto_refresh_minutes"
+
+# Après ces erreurs, le rafraîchissement automatique est suspendu jusqu'au
+# prochain rafraîchissement manuel : sinon la fenêtre pkexec que
+# l'utilisateur vient de refuser reviendrait à chaque intervalle.
+PAUSING_ERRORS = frozenset({SmartErrorKind.AUTH_CANCELLED, SmartErrorKind.AUTH_DENIED})
+
 
 @dataclass
 class DiskState:
@@ -45,13 +68,17 @@ class DiskState:
 
 class MainWindow(QMainWindow):
     def __init__(self, service: SmartService, demo: bool = False,
-                 parent: QWidget | None = None) -> None:
+                 settings: QSettings | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.service = service
         self.service.setParent(self)
         self.demo = demo
+        self.settings = settings if settings is not None else QSettings()
         self.states: dict[str, DiskState] = {}
         self.pages: dict[str, DiskPage] = {}
+        self._last_read: datetime | None = None
+        self._next_read: datetime | None = None
+        self.auto_paused = False
 
         self.setWindowTitle("SmartView — démo" if demo else "SmartView")
         self.resize(900, 680)
@@ -60,11 +87,26 @@ class MainWindow(QMainWindow):
         self.refresh_action = QAction(QIcon.fromTheme("view-refresh"), "Rafraîchir", self)
         self.refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
         self.refresh_action.setToolTip("Relire l'état SMART de tous les disques (F5)")
-        self.refresh_action.triggered.connect(self.refresh)
+        # triggered transmet un booléen « checked » : on ne le branche pas sur refresh().
+        self.refresh_action.triggered.connect(lambda: self.refresh())
+
+        self.auto_combo = QComboBox()
+        self.auto_combo.setToolTip("Relire les disques automatiquement")
+        for minutes, label in AUTO_REFRESH_CHOICES:
+            self.auto_combo.addItem(label, minutes)
+        self.auto_combo.setCurrentIndex(self._saved_auto_index())
+        self.auto_combo.currentIndexChanged.connect(self._on_auto_changed)
+        self.auto_timer = QTimer(self)
+        self.auto_timer.setSingleShot(True)  # reprogrammé après chaque lecture
+        self.auto_timer.timeout.connect(self._on_auto_timer)
+
         toolbar = QToolBar("Actions", self)
         toolbar.setObjectName("mainToolBar")
         toolbar.setMovable(False)
         toolbar.addAction(self.refresh_action)
+        toolbar.addSeparator()
+        toolbar.addWidget(QLabel(" Rafraîchissement automatique : "))
+        toolbar.addWidget(self.auto_combo)
         self.addToolBar(toolbar)
 
         # Contenu
@@ -103,20 +145,67 @@ class MainWindow(QMainWindow):
         """Première lecture, lancée une fois la fenêtre affichée."""
         QTimer.singleShot(0, self.refresh)
 
-    def refresh(self) -> None:
+    def refresh(self, manual: bool = True) -> None:
+        """Relit tous les disques. Un rafraîchissement manuel lève la suspension."""
         if self.service.busy:
             return
+        if manual:
+            self.auto_paused = False
+        self.auto_timer.stop()
         self.global_message.clear()
         self.service.refresh()
+
+    # --- Rafraîchissement automatique ---------------------------------------------------
+
+    @property
+    def auto_minutes(self) -> int:
+        return int(self.auto_combo.currentData())
+
+    def _saved_auto_index(self) -> int:
+        try:
+            minutes = int(self.settings.value(SETTINGS_AUTO_REFRESH, 0))  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            minutes = 0
+        values = [m for m, _ in AUTO_REFRESH_CHOICES]
+        return values.index(minutes) if minutes in values else 0
+
+    def _on_auto_changed(self, _index: int) -> None:
+        self.settings.setValue(SETTINGS_AUTO_REFRESH, self.auto_minutes)
+        self.auto_paused = False  # choix explicite de l'utilisateur
+        self._schedule_auto_refresh()
+
+    def _schedule_auto_refresh(self) -> None:
+        self.auto_timer.stop()
+        self._next_read = None
+        if self.auto_minutes and not self.auto_paused and not self.service.busy:
+            self.auto_timer.start(self.auto_minutes * 60_000)
+            self._next_read = datetime.now() + timedelta(minutes=self.auto_minutes)
+        self._update_status()
+
+    def _on_auto_timer(self) -> None:
+        if not self.auto_paused:
+            self.refresh(manual=False)
 
     # --- Réactions au service --------------------------------------------------------
 
     def _on_busy(self, busy: bool) -> None:
         self.refresh_action.setEnabled(not busy)
         if busy:
+            self.auto_timer.stop()
             self.status_label.setText("Lecture des disques…")
         else:
-            self.status_label.setText(f"Dernière lecture : {datetime.now():%H:%M:%S}")
+            self._last_read = datetime.now()
+            self._schedule_auto_refresh()
+
+    def _update_status(self) -> None:
+        if self.service.busy:
+            return
+        parts = [f"Dernière lecture : {self._last_read:%H:%M:%S}"] if self._last_read else []
+        if self._next_read is not None:
+            parts.append(f"prochaine vers {self._next_read:%H:%M}")
+        elif self.auto_paused and self.auto_minutes:
+            parts.append("rafraîchissement automatique suspendu")
+        self.status_label.setText(" · ".join(parts))
 
     def _on_scan(self, disks: list[Disk]) -> None:
         seen = {disk.path for disk in disks}
@@ -158,7 +247,11 @@ class MainWindow(QMainWindow):
     def _on_failed(self, disk: Disk | None, error: SmartError) -> None:
         if disk is None or error.kind in GLOBAL_ERRORS:
             self.global_message.show_error(error)
-            self.status_label.setText(describe_error(error))
+            if error.kind in PAUSING_ERRORS and self.auto_minutes:
+                self.auto_paused = True
+                self.global_message.label.setText(
+                    describe_error(error) + "\nRafraîchissement automatique suspendu : "
+                    "cliquez sur Rafraîchir pour reprendre.")
             return
         state = self.states.get(disk.path)
         if state is None:
@@ -195,6 +288,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (API Qt)
         # On masque d'abord : l'attente éventuelle de smartctl (root) est invisible.
+        self.auto_timer.stop()
         self.hide()
         self.service.shutdown(SHUTDOWN_WAIT_MS)
         event.accept()
