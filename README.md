@@ -8,7 +8,7 @@ et Qt 6 (PySide6).
 - Pour chaque disque :
   - état global (**Bon**, **Attention**, **Mauvais** ou **Inconnu**) avec ses
     raisons ;
-  - température, sur fond jaune ou rouge si elle est élevée (voir
+  - température en vert, jaune ou rouge selon le type de disque (voir
     [Température](#température)) ;
   - modèle, numéro de série, firmware, capacité, interface ;
   - heures de fonctionnement et nombre de démarrages ;
@@ -21,6 +21,9 @@ et Qt 6 (PySide6).
 - Rafraîchissement manuel (F5) ou automatique (1, 5, 15 ou 60 min), avec
   mémorisation du choix.
 - Mode `--demo` : données d'exemple, sans root ni matériel.
+- Style néomorphique (surfaces en relief ou en creux), en thème clair ou
+  sombre selon le réglage du système, y compris s'il change pendant
+  l'exécution.
 
 ## Installation (Debian / Ubuntu)
 
@@ -199,18 +202,18 @@ trouvent dans `smartview/core/attributes.py`.
 
 ## Température
 
-La tuile *Température* change de couleur selon le type de disque. C'est une
+La carte *Température* change de couleur selon le type de disque. C'est une
 indication seulement : **la température ne change jamais l'état de santé**.
 
 **Disque dur (HDD)**
-- Normale : moins de 45 °C (fond habituel)
-- Chaude : de 45 à 54 °C (fond jaune)
-- Trop chaude : 55 °C et plus (fond rouge)
+- Normale : moins de 45 °C (vert)
+- Chaude : de 45 à 54 °C (jaune)
+- Trop chaude : 55 °C et plus (rouge)
 
 **SSD (SATA ou NVMe)**
-- Normale : moins de 60 °C (fond habituel)
-- Chaude : de 60 à 69 °C (fond jaune)
-- Trop chaude : 70 °C et plus (fond rouge)
+- Normale : moins de 60 °C (vert)
+- Chaude : de 60 à 69 °C (jaune)
+- Trop chaude : 70 °C et plus (rouge)
 
 **Type inconnu** : mêmes plages que le disque dur, les plus prudentes.
 
