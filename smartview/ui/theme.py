@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from importlib.resources import files
 
-from PySide6.QtCore import QObject, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEasingCurve, QObject, QRectF, QSize, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import (
     QColor,
     QFontDatabase,
@@ -363,3 +363,50 @@ class NeuSurface(QFrame):
         painter = QPainter(self)
         paint_surface(painter, self, self._radius, self._inset)
         painter.end()
+
+
+# --------------------------------------------------------------------------
+# Survol (effet subtil sur les éléments cliquables)
+# --------------------------------------------------------------------------
+
+HOVER_DURATION_MS = 150
+HOVER_ALPHA = 90  # opacité maximale du voile clair posé sur la face (sur 255)
+
+
+class HoverAnimator(QObject):
+    """Progression du survol, de 0 (repos) à 1 (survolé), animée."""
+
+    changed = Signal()
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._progress = 0.0
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(HOVER_DURATION_MS)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.valueChanged.connect(self._on_value)
+
+    @property
+    def progress(self) -> float:
+        return self._progress
+
+    def set_hovered(self, hovered: bool) -> None:
+        self._animation.stop()
+        self._animation.setStartValue(self._progress)
+        self._animation.setEndValue(1.0 if hovered else 0.0)
+        self._animation.start()
+
+    def _on_value(self, value: object) -> None:
+        self._progress = float(value)  # type: ignore[arg-type]
+        self.changed.emit()
+
+
+def paint_hover(painter: QPainter, face: QRectF, radius: float, progress: float) -> None:
+    """Voile clair sur la face, proportionnel à la progression du survol."""
+    if progress <= 0:
+        return
+    color = QColor(current().light_shadow)
+    color.setAlpha(round(HOVER_ALPHA * min(progress, 1.0)))
+    path = QPainterPath()
+    path.addRoundedRect(face, radius, radius)
+    painter.fillPath(path, color)

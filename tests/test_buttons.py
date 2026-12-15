@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QWidget
 
 from smartview.core.models import HealthStatus
 from smartview.ui.disk_tab import DiskButton
@@ -205,3 +205,66 @@ def test_refresh_arrow_is_painted_in_text_color(qapp, dark: bool) -> None:  # ty
     disabled = render(button)
     assert _icon_pixels_near(disabled, theme.current().text) < 3  # grisée…
     assert _icon_pixels_near(disabled, theme.current().muted) >= 12  # …mais présente
+
+
+# --- Survol -------------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def _cursor_away() -> None:
+    """Curseur virtuel loin des fenêtres de test : sinon, hors écran, il reste en
+    (0, 0) sur leur coin, et Qt renvoie de vrais événements d'entrée au bouton
+    situé dessous dès qu'une fenêtre s'affiche, ce qui fausse les tests de survol."""
+    from PySide6.QtGui import QCursor
+
+    QCursor.setPos(5000, 5000)
+
+
+def _send_enter(widget: QWidget) -> None:
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QEnterEvent
+
+    QApplication.sendEvent(widget, QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
+
+
+def _send_leave(widget: QWidget) -> None:
+    from PySide6.QtCore import QEvent
+
+    QApplication.sendEvent(widget, QEvent(QEvent.Type.Leave))
+
+
+def _face_center_lightness(image: QImage) -> int:
+    return image.pixelColor(image.width() // 2, SHADOW_MARGIN + 3).lightness()
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["clair", "sombre"])
+def test_hover_subtly_lightens_the_face(qapp, dark: bool) -> None:  # type: ignore[no-untyped-def]
+    from smartview.ui import theme
+
+    from .qt_helpers import process_events
+
+    if dark:
+        theme.apply(qapp, theme.DARK)
+    button = DiskButton("/dev/sda")
+    button.update_state(HealthStatus.GOOD, 27, present=True)
+    resting = _face_center_lightness(render(button))
+    _send_enter(button)
+    process_events(theme.HOVER_DURATION_MS + 150)
+    assert button.hover.progress == pytest.approx(1.0)
+    hovered = _face_center_lightness(render(button))
+    assert 0 < hovered - resting <= 25  # visible mais subtil
+    _send_leave(button)
+    process_events(theme.HOVER_DURATION_MS + 150)
+    assert button.hover.progress == pytest.approx(0.0)
+
+
+def test_disabled_button_has_no_hover_effect() -> None:
+    from smartview.ui import theme
+
+    from .qt_helpers import process_events
+
+    button = DiskButton("/dev/sdb")
+    button.update_state(None, None, present=False)
+    resting = render(button)
+    _send_enter(button)
+    process_events(theme.HOVER_DURATION_MS + 150)
+    assert render(button) == resting

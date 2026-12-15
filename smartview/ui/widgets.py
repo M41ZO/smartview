@@ -11,9 +11,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
+    QEnterEvent,
     QFont,
     QFontDatabase,
     QFontMetrics,
@@ -45,7 +46,15 @@ from smartview.core.models import (
 from smartview.core.temperature import temperature_ranges
 
 from .theme import MODES as THEME_MODES
-from .theme import SHADOW_MARGIN, NeuSurface, current, notifier, paint_surface
+from .theme import (
+    SHADOW_MARGIN,
+    HoverAnimator,
+    NeuSurface,
+    current,
+    notifier,
+    paint_hover,
+    paint_surface,
+)
 from .theme import mode as theme_mode
 from .theme import set_mode as set_theme_mode
 
@@ -397,6 +406,16 @@ class NeuButton(QToolButton):
         # après un simple clic de souris.
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         notifier().changed.connect(self.update)
+        self.hover = HoverAnimator(self)
+        self.hover.changed.connect(self.update)
+
+    def enterEvent(self, event: QEnterEvent) -> None:  # noqa: N802 (API Qt)
+        super().enterEvent(event)
+        self.hover.set_hovered(True)
+
+    def leaveEvent(self, event: QEvent) -> None:  # noqa: N802 (API Qt)
+        super().leaveEvent(event)
+        self.hover.set_hovered(False)
 
     def face(self) -> QRectF:
         return QRectF(self.rect()).adjusted(SHADOW_MARGIN, SHADOW_MARGIN,
@@ -423,9 +442,10 @@ class NeuButton(QToolButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         theme = current()
+        face = self.face()
         if self.isEnabled():
             paint_surface(painter, self, self.RADIUS, inset=self.is_pressed())
-        face = self.face()
+            paint_hover(painter, face, self.RADIUS, self.hover.progress)
         if self.hasFocus():
             painter.setPen(QPen(QColor(theme.accent), 1.5))
             painter.setBrush(Qt.BrushStyle.NoBrush)
