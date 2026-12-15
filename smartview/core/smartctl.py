@@ -188,6 +188,18 @@ def retry_device_type(error: SmartError, attempted_type: str) -> str | None:
     return None
 
 
+def error_after_retry(original: SmartError, retry_error: SmartError) -> SmartError:
+    """Erreur à signaler quand la nouvelle tentative a aussi échoué.
+
+    Un échec générique de la nouvelle tentative explique moins bien le problème
+    que l'erreur d'origine. Exemple réel : une clé USB répond « Unknown USB
+    bridge » sans -d, puis échoue sans aucun message avec -d sat.
+    """
+    if retry_error.kind in (SmartErrorKind.DEVICE_OPEN_FAILED, SmartErrorKind.INVALID_OUTPUT):
+        return original
+    return retry_error
+
+
 # --------------------------------------------------------------------------
 # Scan
 # --------------------------------------------------------------------------

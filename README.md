@@ -14,8 +14,8 @@ et Qt 6 (PySide6).
   - heures de fonctionnement et nombre de démarrages ;
   - tableau des attributs SMART, triable, avec les noms en français ; les
     lignes qui expliquent l'état sont surlignées.
-- Disques SATA HDD, SATA SSD et NVMe. Les disques derrière un adaptateur USB
-  sont relus avec `-d sat` si nécessaire.
+- Disques SATA HDD, SATA SSD et NVMe, y compris les disques et clés USB. Un
+  périphérique USB non reconnu est relu avec `-d sat`.
 - Rafraîchissement manuel (F5) ou automatique (1, 5, 15 ou 60 min), avec
   mémorisation du choix.
 - Mode `--demo` : données d'exemple, sans root ni matériel.
@@ -226,7 +226,7 @@ constructeur. Pour les modifier, éditez `TEMPERATURE_THRESHOLDS` dans
 | *Authentification annulée* | La fenêtre polkit a été fermée. Cliquez sur *Rafraîchir* pour réessayer. |
 | *Autorisation refusée par polkit* | Votre compte n'est pas administrateur et n'est pas membre du groupe `smartview`. |
 | *Permission refusée à l'ouverture du disque* | smartctl a été lancé sans droits root. Vérifiez l'installation polkit (`status`). |
-| *Adaptateur USB non reconnu* | Le boîtier USB ne transmet pas les commandes SMART, même avec `-d sat`. |
+| *Périphérique USB sans accès SMART* | La clé ou le boîtier USB ne transmet pas les commandes SMART, même avec `-d sat`. C'est courant pour les clés USB : il n'y a rien à corriger. |
 | *Disque introuvable* | Le disque a été débranché. Son bouton est grisé jusqu'à son retour. |
 | *Requête refusée par smartview-helper* | Type de disque non pris en charge (RAID matériel, par exemple). |
 

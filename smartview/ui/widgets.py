@@ -36,7 +36,8 @@ ERROR_MESSAGES: dict[SmartErrorKind, str] = {
     SmartErrorKind.PERMISSION_DENIED:
         "Permission refusée à l'ouverture du disque (smartctl n'a pas les droits root).",
     SmartErrorKind.USB_BRIDGE_UNKNOWN:
-        "Adaptateur USB non reconnu, même avec -d sat : SMART inaccessible par ce boîtier.",
+        "Périphérique USB sans accès SMART : adaptateur USB non reconnu, même avec -d sat. "
+        "C'est courant pour les clés USB et certains boîtiers externes.",
     SmartErrorKind.UNKNOWN_DEVICE_TYPE:
         "Type de disque non détecté par smartctl.",
     SmartErrorKind.DEVICE_NOT_FOUND:

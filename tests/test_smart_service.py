@@ -66,7 +66,8 @@ def test_demo_refresh_full_flow() -> None:
     assert status["/dev/sdg"] is HealthStatus.GOOD  # trop chaud, mais sain
     assert rec.reports["/dev/sdg"].temperature_c == 72
     assert [(d.path, e.kind) for d, e in rec.errors] == \
-        [("/dev/sdf", SmartErrorKind.PERMISSION_DENIED)]
+        [("/dev/sdf", SmartErrorKind.PERMISSION_DENIED),
+         ("/dev/sdh", SmartErrorKind.USB_BRIDGE_UNKNOWN)]  # clé USB sans SMART
 
     sde = [c for c in runner.commands if "/dev/sde" in c]
     assert sde == [["pkexec", "smartctl", "-a", "--json", "/dev/sde"],  # scsi : pas de -d
@@ -82,7 +83,7 @@ def test_disks_are_read_one_at_a_time() -> None:
     assert runner.overlaps == 0
     # Un appel par commande, dans l'ordre : scan, puis chaque disque.
     assert "--scan-open" in runner.commands[0] and "/dev/" not in " ".join(runner.commands[0])
-    assert len(runner.commands) == 1 + len(rec.disks) + 1  # +1 : nouvelle tentative USB
+    assert len(runner.commands) == 1 + len(rec.disks) + 2  # nouvelles tentatives sde et sdh
 
 
 def test_refresh_uses_helper_when_installed() -> None:
@@ -178,3 +179,23 @@ def test_process_runner_cancel_emits_nothing() -> None:
     QTimer.singleShot(300, loop.quit)
     loop.exec()
     assert result == []
+
+
+
+def test_usb_key_without_smart_reports_unknown_bridge_not_open_failure() -> None:
+    # Vraies sorties : sans -d -> « Unknown USB bridge » ; avec -d sat -> code 2 muet.
+    from .conftest import fixture_text
+
+    scan = ('{"smartctl": {"exit_status": 0}, "devices": '
+            '[{"name": "/dev/sdb", "type": "scsi", "protocol": "SCSI"}]}')
+    runner = ScriptedRunner([(0, scan, ""), (1, fixture_text("usb_key.json"), ""),
+                             (2, fixture_text("usb_key_sat.json"), "")])
+    service = SmartService(runner, None, "/usr/sbin/smartctl")
+    rec = Recorder(service)
+    service.refresh()
+    wait_until(lambda: not service.busy)
+    assert [c[-3:] for c in runner.commands[1:]] == [["-a", "--json", "/dev/sdb"],
+                                                     ["-d", "sat", "/dev/sdb"]]
+    assert [(d.path, e.kind) for d, e in rec.errors] == \
+        [("/dev/sdb", SmartErrorKind.USB_BRIDGE_UNKNOWN)]
+    assert "0x346d:0x5678" in rec.errors[0][1].detail

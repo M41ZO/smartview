@@ -142,20 +142,22 @@ class ProcessRunner(CommandRunner):
             self._process.kill()  # finished suivra, avec _timed_out à True
 
 
-# Disques simulés : chemin -> (type renvoyé par le scan, fixture).
-DEMO_DISKS: dict[str, tuple[str, str]] = {
-    "/dev/sda": ("sat", "sata.json"),
-    "/dev/sdb": ("sat", "sata_reallocated.json"),
-    "/dev/sdc": ("sat", "sata_failing.json"),
-    "/dev/sdd": ("sat", "sata_no_smart.json"),
-    # Bridge USB inconnu (scan : « scsi », donc lecture sans -d) : échoue, puis
-    # réussit à la nouvelle tentative avec -d sat.
-    "/dev/sde": ("scsi", "error_usb_bridge_unknown.json"),
-    "/dev/sdf": ("sat", "error_permission_denied.json"),
-    "/dev/sdg": ("sat", "sata_hot.json"),  # sain mais trop chaud (72 °C)
-    "/dev/nvme0": ("nvme", "nvme.json"),
+# Disques simulés : chemin -> (type renvoyé par le scan, fixture, fixture de la
+# nouvelle tentative avec -d sat, ou None).
+DEMO_DISKS: dict[str, tuple[str, str, str | None]] = {
+    "/dev/sda": ("sat", "sata.json", None),
+    "/dev/sdb": ("sat", "sata_reallocated.json", None),
+    "/dev/sdc": ("sat", "sata_failing.json", None),
+    "/dev/sdd": ("sat", "sata_no_smart.json", None),
+    # Boîtier USB non reconnu (scan : « scsi », donc lecture sans -d) : échoue,
+    # puis réussit à la nouvelle tentative avec -d sat.
+    "/dev/sde": ("scsi", "usb_key.json", "sata.json"),
+    "/dev/sdf": ("sat", "error_permission_denied.json", None),
+    "/dev/sdg": ("sat", "sata_hot.json", None),  # sain mais trop chaud (72 °C)
+    # Clé USB sans SMART (vraies sorties) : échoue aussi avec -d sat.
+    "/dev/sdh": ("scsi", "usb_key.json", "usb_key_sat.json"),
+    "/dev/nvme0": ("nvme", "nvme.json", None),
 }
-DEMO_USB_RETRY_FIXTURE = "sata.json"
 
 
 class DemoRunner(CommandRunner):
@@ -188,14 +190,14 @@ class DemoRunner(CommandRunner):
     def _respond(self, argv: list[str]) -> tuple[int, str, str]:
         if "--scan-open" in argv or "scan" in argv:
             devices = [{"name": path, "info_name": path, "type": dtype, "protocol": ""}
-                       for path, (dtype, _) in self._disks.items()]
+                       for path, (dtype, _, _) in self._disks.items()]
             stdout = json.dumps({"smartctl": {"exit_status": 0}, "devices": devices})
             return 0, stdout, ""
         path = next(a for a in argv if a.startswith("/dev/"))
         dtype = argv[argv.index("-d") + 1] if "-d" in argv else ""
-        name = self._disks[path][1]
-        if name.startswith("error_usb_bridge") and dtype == "sat":
-            name = DEMO_USB_RETRY_FIXTURE
+        _, name, retry_name = self._disks[path]
+        if dtype == "sat" and retry_name is not None:
+            name = retry_name
         stdout = (self._data / name).read_text(encoding="utf-8")
         return int(json.loads(stdout)["smartctl"]["exit_status"]), stdout, ""
 
@@ -208,6 +210,7 @@ class DemoRunner(CommandRunner):
 class _Job:
     disk: Disk | None              # None : scan
     device_type: str | None = None  # -d forcé (nouvelle tentative)
+    first_error: SmartError | None = None  # erreur qui a motivé la nouvelle tentative
 
 
 class SmartService(QObject):
@@ -325,8 +328,10 @@ class SmartService(QObject):
             attempted = job.device_type if job.device_type is not None else job.disk.device_type
             retry = smartctl.retry_device_type(error, attempted)
             if retry is not None:
-                self._queue.appendleft(_Job(job.disk, retry))
+                self._queue.appendleft(_Job(job.disk, retry, first_error=error))
                 return
+            if job.first_error is not None:
+                error = smartctl.error_after_retry(job.first_error, error)
         self._report_error(job, error)
 
     def _report_error(self, job: _Job, error: SmartError) -> None:

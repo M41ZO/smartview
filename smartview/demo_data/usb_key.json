@@ -1,0 +1,33 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      4
+    ],
+    "pre_release": false,
+    "svn_revision": "5530",
+    "platform_info": "x86_64-linux-7.1.13+parrot7-amd64",
+    "build_info": "(local build)",
+    "argv": [
+      "smartctl",
+      "-a",
+      "--json",
+      "/dev/sdb"
+    ],
+    "messages": [
+      {
+        "string": "/dev/sdb: Unknown USB bridge [0x346d:0x5678 (0x320)]",
+        "severity": "error"
+      }
+    ],
+    "exit_status": 1
+  },
+  "local_time": {
+    "time_t": 1797339100,
+    "asctime": "Tue Dec 15 13:51:40 2026 CET"
+  }
+}

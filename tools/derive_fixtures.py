@@ -81,24 +81,11 @@ def sata_hot(src: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-def usb_bridge_unknown(src: dict[str, Any]) -> dict[str, Any]:
-    """Bridge USB non reconnu : même forme que l'échec de détection réel."""
-    data = copy.deepcopy(src)
-    data["smartctl"]["argv"] = ["smartctl", "-a", "--json", "/dev/sdb"]
-    data["smartctl"]["messages"] = [
-        {"string": "/dev/sdb: Unknown USB bridge [0x152d:0x0578 (0x510)]", "severity": "error"},
-        {"string": "Please specify device type with the -d option.", "severity": "error"},
-    ]
-    data["smartctl"]["exit_status"] = 1
-    return data
-
-
 CASES: dict[str, tuple[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
     "sata_failing.json": ("sata.json", sata_failing),
     "sata_reallocated.json": ("sata.json", sata_reallocated),
     "sata_no_smart.json": ("sata.json", sata_no_smart),
     "sata_hot.json": ("sata.json", sata_hot),
-    "error_usb_bridge_unknown.json": ("error_unknown_device_type.json", usb_bridge_unknown),
 }
 
 

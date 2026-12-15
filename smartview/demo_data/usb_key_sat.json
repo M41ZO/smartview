@@ -16,22 +16,20 @@
       "smartctl",
       "-a",
       "--json",
+      "-d",
+      "sat",
       "/dev/sdb"
     ],
-    "messages": [
-      {
-        "string": "/dev/sdb: Unknown USB bridge [0x152d:0x0578 (0x510)]",
-        "severity": "error"
-      },
-      {
-        "string": "Please specify device type with the -d option.",
-        "severity": "error"
-      }
-    ],
-    "exit_status": 1
+    "exit_status": 2
   },
   "local_time": {
-    "time_t": 1797327759,
-    "asctime": "Tue Dec 15 10:42:39 2026 CET"
+    "time_t": 1797339100,
+    "asctime": "Tue Dec 15 13:51:40 2026 CET"
+  },
+  "device": {
+    "name": "/dev/sdb",
+    "info_name": "/dev/sdb [SAT]",
+    "type": "sat",
+    "protocol": "ATA"
   }
 }

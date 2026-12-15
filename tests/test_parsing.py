@@ -200,7 +200,7 @@ def test_parse_disk_without_smart_is_not_an_error() -> None:
 
 def test_usb_bridge_unknown_retries_with_sat() -> None:
     with pytest.raises(SmartError) as exc:
-        parse_report(Disk("/dev/sdb", "", ""), fixture_text("error_usb_bridge_unknown.json"), 1)
+        parse_report(Disk("/dev/sdb", "", ""), fixture_text("usb_key.json"), 1)
     assert exc.value.kind is SmartErrorKind.USB_BRIDGE_UNKNOWN
     assert retry_device_type(exc.value, "") == "sat"
 
@@ -282,3 +282,35 @@ def test_parse_real_scan_with_usb_key() -> None:
     # avec une clé USB branchée sur /dev/sdb.
     disks = parse_scan(fixture_text("scan_open_with_usb_unprivileged.json"))
     assert [d.path for d in disks] == ["/dev/sda", "/dev/sdb"]
+
+
+
+# --- Régression : clé USB sans SMART (vraies sorties du 15/12) ------------------------------
+
+def test_real_usb_key_without_type_is_unknown_bridge() -> None:
+    # sudo smartctl -a --json /dev/sdb : « Unknown USB bridge », code 1.
+    with pytest.raises(SmartError) as exc:
+        parse_report(Disk("/dev/sdb", "scsi"), fixture_text("usb_key.json"), 1)
+    assert exc.value.kind is SmartErrorKind.USB_BRIDGE_UNKNOWN
+    assert "0x346d:0x5678" in exc.value.detail
+
+
+def test_real_usb_key_with_sat_fails_without_message() -> None:
+    # sudo smartctl -a --json -d sat /dev/sdb : code 2, aucun message.
+    with pytest.raises(SmartError) as exc:
+        parse_report(Disk("/dev/sdb", "scsi"), fixture_text("usb_key_sat.json"), 2)
+    assert exc.value.kind is SmartErrorKind.DEVICE_OPEN_FAILED
+    assert exc.value.detail == ""
+
+
+def test_generic_retry_failure_reports_original_error() -> None:
+    from smartview.core.smartctl import error_after_retry
+
+    original = SmartError(SmartErrorKind.USB_BRIDGE_UNKNOWN, "Unknown USB bridge [0x346d:0x5678]")
+    for generic in (SmartErrorKind.DEVICE_OPEN_FAILED, SmartErrorKind.INVALID_OUTPUT):
+        assert error_after_retry(original, SmartError(generic)) is original
+    # Une erreur précise de la nouvelle tentative reste signalée telle quelle.
+    for precise in (SmartErrorKind.PERMISSION_DENIED, SmartErrorKind.AUTH_CANCELLED,
+                    SmartErrorKind.TIMEOUT, SmartErrorKind.DEVICE_NOT_FOUND):
+        retry_error = SmartError(precise)
+        assert error_after_retry(original, retry_error) is retry_error
