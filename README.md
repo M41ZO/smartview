@@ -46,15 +46,22 @@ Construction, depuis le dossier du projet :
 ```sh
 sudo apt install debhelper dh-python pybuild-plugin-pyproject python3-all \
     python3-setuptools python3-pytest devscripts lintian
-dpkg-buildpackage -us -uc -b        # produit ../smartview_0.1.0_all.deb
-lintian ../smartview_0.1.0_all.deb  # contrôle de conformité (facultatif)
+dpkg-buildpackage -us -uc -b        # produit ../smartview_0.1.1_all.deb
+lintian ../smartview_0.1.1_all.deb  # contrôle de conformité (facultatif)
 ```
 
-Installation (apt installe aussi PySide6, smartmontools et pkexec) :
+Installation :
 
 ```sh
-sudo apt install ../smartview_0.1.0_all.deb
+sudo apt install ../smartview_0.1.1_all.deb
 ```
+
+**apt télécharge et installe automatiquement les dépendances manquantes**
+(PySide6, smartmontools, pkexec, polkitd) depuis les dépôts de la
+distribution. Utilisez bien `apt install` avec un chemin vers le fichier
+(`./` ou `../`), et **non** `dpkg -i`, qui ne télécharge pas les dépendances.
+Les installateurs graphiques qui s'appuient sur apt (gdebi, par exemple) font
+de même.
 
 Le paquet installe la commande `smartview`, l'entrée de menu (catégorie
 *Système*), le helper polkit et son action. Aucune autre étape n'est

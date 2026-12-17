@@ -103,3 +103,11 @@ def test_lintian_overrides_target_installed_font_files() -> None:
     for relative in ("smartview/fonts/UnifrakturMaguntia-Book.ttf", "smartview/fonts/OFL.txt"):
         assert (ROOT / relative).is_file()
         assert f"usr/lib/python3/dist-packages/{relative}" in overrides
+
+
+def test_readme_install_commands_use_the_current_version() -> None:
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    readme = (ROOT / "README.md").read_text()
+    mentioned = set(re.findall(r"smartview_([0-9.]+)_all\.deb", readme))
+    assert mentioned == {project["version"]}
+    assert "dpkg -i" in readme  # mise en garde : dpkg ne télécharge pas les dépendances
