@@ -88,13 +88,34 @@ def test_rule_source_is_strict() -> None:
 # --- Script d'installation (root simulé) ---------------------------------------------------------
 
 def userns_available() -> bool:
+    """unshare -r utilisable, et groupadd/groupdel --prefix fonctionnels.
+
+    Le second point se vérifie pour de vrai : sur Ubuntu 22.04 (shadow 4.8),
+    « groupdel --prefix » plante (erreur de segmentation). Cette option ne sert
+    qu'à ces tests ; le script réel appelle groupdel sans elle.
+    """
     if shutil.which("unshare") is None or shutil.which("groupadd") is None:
         return False
-    return subprocess.run(["unshare", "-r", "true"], capture_output=True).returncode == 0
+    if subprocess.run(["unshare", "-r", "true"], capture_output=True).returncode != 0:
+        return False
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        etc = Path(tmp) / "etc"
+        etc.mkdir()
+        (etc / "group").write_text("root:x:0:\n")
+        (etc / "gshadow").write_text("root:*::\n")
+        if Path("/etc/login.defs").exists():
+            shutil.copy("/etc/login.defs", etc / "login.defs")
+        probe = (f"groupadd --prefix {tmp} --system sondetest && "
+                 f"groupdel --prefix {tmp} sondetest")
+        return subprocess.run(["unshare", "-r", "sh", "-c", probe], capture_output=True,
+                              timeout=30).returncode == 0
 
 
-needs_userns = pytest.mark.skipif(not userns_available(),
-                                  reason="espaces de noms utilisateur indisponibles")
+needs_userns = pytest.mark.skipif(
+    not userns_available(),
+    reason="unshare -r ou groupadd/groupdel --prefix indisponibles sur cette machine")
 
 
 @pytest.fixture

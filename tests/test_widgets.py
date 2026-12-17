@@ -293,8 +293,11 @@ def test_font_files_only_in_package_and_with_ofl_license() -> None:
     root = Path(__file__).resolve().parent.parent
     # Fichiers du projet selon git (suivis, ou nouveaux et non ignorés) : les
     # artefacts de construction (build/, debian/smartview/…) ne comptent pas.
-    listed = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
-                            cwd=root, capture_output=True, text=True, check=True).stdout.split()
+    result = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+                            cwd=root, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        pytest.skip("pas un dépôt git (copie des fichiers sans .git)")
+    listed = result.stdout.split()
     fonts = [root / f for f in listed if f.lower().endswith((".ttf", ".otf", ".woff", ".woff2"))]
     assert fonts, "la police du titre devrait être livrée"
     for font in fonts:

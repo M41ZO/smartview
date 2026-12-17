@@ -8,12 +8,14 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
 
 from smartview.core.health import CAUTION_RAW_ATTRIBUTES
+
+# tomllib : Python 3.11+ ; ces tests d'empaquetage sont ignorés sous 3.10.
+tomllib = pytest.importorskip("tomllib")
 
 ROOT = Path(__file__).resolve().parent.parent
 DESKTOP = ROOT / "data" / "smartview.desktop"
@@ -97,7 +99,12 @@ def test_title_images_are_transparent_and_used_in_readme(qapp, tmp_path: Path) -
         assert not image.isNull() and image.hasAlphaChannel()
         assert image.pixelColor(0, 0).alpha() == 0  # fond transparent
         assert f"data/{name}" in README
-    # Le script versionné les régénère.
+    # Le script versionné les régénère (outil de développement : il lui faut un
+    # PySide6 importable par « python -I », ce qui n'est pas le cas d'un PySide6
+    # embarqué comme celui de smartview-autonome).
+    isolated = subprocess.run([sys.executable, "-I", "-c", "import PySide6"], capture_output=True)
+    if isolated.returncode != 0:
+        pytest.skip("PySide6 non importable en mode isolé (python -I)")
     result = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "render_title.py"),
                              str(tmp_path)], capture_output=True, text=True, timeout=120,
                             env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
