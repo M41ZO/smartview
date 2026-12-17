@@ -1,0 +1,15 @@
+#!/usr/bin/python3 -I
+"""Lanceur de smartview-autonome.
+
+Python en mode isolé (-I) : ni PYTHONPATH, ni site utilisateur. SmartView et
+son PySide6 embarqué sont chargés depuis /usr/lib/smartview, avant tout
+PySide6 éventuellement installé sur le système.
+"""
+
+import sys
+
+sys.path[:0] = ["/usr/lib/smartview/vendor", "/usr/lib/smartview"]
+
+from smartview.app import main  # noqa: E402
+
+sys.exit(main())

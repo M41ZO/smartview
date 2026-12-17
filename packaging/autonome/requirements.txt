@@ -1,0 +1,7 @@
+# PySide6 embarqué dans smartview-autonome (pip download --require-hashes).
+# Version identique à celle de Debian 13 (testée avec SmartView). Empreintes
+# SHA-256 vérifiées le 17/12/2026 contre celles publiées par PyPI.
+PySide6-Essentials==6.8.2.1 \
+    --hash=sha256:5ab31e5395a4724102edd6e8ff980fa3f7cde2aa79050763a1dcc30bb914195a
+shiboken6==6.8.2.1 \
+    --hash=sha256:c83e90056f13d0872cc4d2b7bf60b6d6e3b1b172f1f91910c0ba5b641af01758

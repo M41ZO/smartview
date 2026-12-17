@@ -1,0 +1,7 @@
+#!/bin/sh
+# Précompile le code Python (démarrage plus rapide ; /usr/lib est en lecture seule
+# pour l'utilisateur, qui ne pourrait pas écrire ces caches lui-même).
+set -e
+if [ "$1" = "configure" ]; then
+    python3 -m compileall -q /usr/lib/smartview/smartview /usr/lib/smartview/vendor >/dev/null 2>&1 || true
+fi

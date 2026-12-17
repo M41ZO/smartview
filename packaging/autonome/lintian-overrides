@@ -1,0 +1,8 @@
+# PySide6/Qt embarqués (packaging/autonome) : propre à ce paquet autonome.
+# Qt intègre ses propres copies de libpng, libjpeg et libtiff (greffons
+# d'images) ; ce sont les binaires officiels publiés sur PyPI.
+smartview-autonome: embedded-library libjpeg [*]
+smartview-autonome: embedded-library libpng [*]
+smartview-autonome: embedded-library tiff [*]
+# Bibliothèque de Qt sans dépendance déclarée sur la libc (binaire PyPI).
+smartview-autonome: shared-library-lacks-prerequisites [*]

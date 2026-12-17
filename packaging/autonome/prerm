@@ -1,0 +1,6 @@
+#!/bin/sh
+# Retire les caches créés par postinst, que dpkg ne connaît pas.
+set -e
+if [ "$1" = "remove" ] || [ "$1" = "upgrade" ]; then
+    find /usr/lib/smartview -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+fi

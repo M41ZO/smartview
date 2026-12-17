@@ -10,10 +10,12 @@ Build-Depends: debhelper-compat (= 13),
                python3-pytest <!nocheck>,
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
-X-Python3-Version: >= 3.11
+X-Python3-Version: >= 3.10
 
 Package: smartview
 Architecture: all
+Conflicts: smartview-autonome
+Replaces: smartview-autonome
 Depends: ${misc:Depends},
          ${python3:Depends},
          python3-pyside6.qtcore (>= 6.5),

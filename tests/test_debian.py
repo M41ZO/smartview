@@ -6,8 +6,12 @@ import ast
 import email.parser
 import os
 import re
-import tomllib
 from pathlib import Path
+
+import pytest
+
+# tomllib : Python 3.11+ ; ces tests d'empaquetage sont ignorés sous 3.10.
+tomllib = pytest.importorskip("tomllib")
 
 ROOT = Path(__file__).resolve().parent.parent
 DEBIAN = ROOT / "debian"
@@ -110,4 +114,18 @@ def test_readme_install_commands_use_the_current_version() -> None:
     readme = (ROOT / "README.md").read_text()
     mentioned = set(re.findall(r"smartview_([0-9.]+)_all\.deb", readme))
     assert mentioned == {project["version"]}
+    autonome = set(re.findall(r"smartview-autonome_([0-9.]+)_amd64\.deb", readme))
+    assert autonome == {project["version"]}
     assert "dpkg -i" in readme  # mise en garde : dpkg ne télécharge pas les dépendances
+
+
+
+def test_native_build_script_collects_results_in_dist() -> None:
+    script = ROOT / "packaging" / "native" / "build.sh"
+    assert os.access(script, os.X_OK)
+    import subprocess
+
+    assert subprocess.run(["bash", "-n", str(script)], timeout=30).returncode == 0
+    text = script.read_text()
+    assert "dpkg-buildpackage -us -uc -b" in text and "mkdir -p dist" in text
+    assert 'smartview_"$VERSION"_' in text  # ne déplace que les fichiers de cette version

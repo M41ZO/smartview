@@ -24,3 +24,7 @@ debian/debhelper-build-stamp
 debian/*.log
 .pybuild/
 debian/*.debhelper
+
+# Paquets construits, roues téléchargées pour le paquet autonome
+dist/
+packaging/autonome/.cache/

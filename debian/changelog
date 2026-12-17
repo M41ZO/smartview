@@ -1,3 +1,11 @@
+smartview (0.1.2) unstable; urgency=medium
+
+  * Python 3.10 accepté (Ubuntu 22.04, Linux Mint 21).
+  * Conflit déclaré avec smartview-autonome, la variante qui embarque
+    PySide6 pour les systèmes qui n'en fournissent pas (packaging/autonome).
+
+ -- maizo <296987703+M41ZO@users.noreply.github.com>  Thu, 17 Dec 2026 15:40:58 +0100
+
 smartview (0.1.1) unstable; urgency=medium
 
   * Pages de manuel smartview(1), en anglais et en français.

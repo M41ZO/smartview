@@ -1,0 +1,60 @@
+
+Files: usr/lib/smartview/vendor/PySide6/* usr/lib/smartview/vendor/shiboken6/*
+Copyright: The Qt Company Ltd. and other contributors
+License: LGPL-3
+Comment: PySide6-Essentials et shiboken6 6.8.2.1 (Qt 6.8.2), binaires publiés
+ sur PyPI (https://pypi.org/project/PySide6-Essentials/6.8.2.1/), réduits aux
+ modules QtCore, QtGui et QtWidgets et à leurs dépendances
+ (packaging/autonome/prune_pyside.py). Code source correspondant :
+ https://download.qt.io/official_releases/QtForPython/pyside6/ et
+ https://download.qt.io/official_releases/qt/6.8/6.8.2/
+ .
+ Ces bibliothèques sont chargées dynamiquement depuis
+ /usr/lib/smartview/vendor et peuvent être remplacées par une autre version
+ compatible.
+ .
+ Qt intègre des composants tiers, sous leurs propres licences, listés sur
+ https://doc.qt.io/qt-6.8/licenses-used-in-qt.html
+
+Files: usr/lib/smartview/vendor/PySide6/Qt/lib/libicu*
+Copyright: 1991-2023 Unicode, Inc.
+License: ICU
+Comment: ICU 73, embarquée par Qt.
+
+License: LGPL-3
+ This library is free software: you can redistribute it and/or modify it
+ under the terms of the GNU Lesser General Public License version 3 as
+ published by the Free Software Foundation.
+ .
+ This library is distributed in the hope that it will be useful, but WITHOUT
+ ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License
+ for more details.
+ .
+ On Debian and Ubuntu systems, the complete text of the GNU Lesser General
+ Public License version 3 can be found in "/usr/share/common-licenses/LGPL-3",
+ and the GNU General Public License version 3, to which it refers, in
+ "/usr/share/common-licenses/GPL-3".
+
+License: ICU
+ Permission is hereby granted, free of charge, to any person
+ obtaining a copy of this software and associated
+ documentation files (the "Software"), to deal in the
+ Software without restriction, including without limitation
+ the rights to use, copy, modify, merge, publish, distribute,
+ sublicense, and/or sell copies of the Software, and to
+ permit persons to whom the Software is furnished to do so,
+ subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall
+ be included in all copies or substantial portions of the
+ Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+ KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+ PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS
+ OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
