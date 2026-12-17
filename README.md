@@ -35,41 +35,69 @@ et Qt 6 (PySide6).
 
 ## Installation
 
-### Paquet Debian (recommandé)
+Deux paquets Debian, **à choisir selon le système** (ils ne peuvent pas être
+installés ensemble ; apt remplace l'un par l'autre) :
 
-Pour **Debian 13 (trixie) et ses dérivées** (Parrot 7, Kali…). Le paquet
-utilise le PySide6 de la distribution (6.5 ou plus récent requis), qui
-n'existe pas sous Debian 12.
+| Système | Paquet | PySide6 (Qt) | Taille |
+|---|---|---|---|
+| Debian 13 (trixie) et dérivées (Parrot 7, Kali…) | `smartview` | celui de la distribution | ~100 Ko |
+| Ubuntu 22.04 / 24.04, Linux Mint 21 / 22, Debian 12 | `smartview-autonome` | embarqué (PySide6 6.8.2, réduit) | ~23 Mo (86 Mo installé) |
 
-Construction, depuis le dossier du projet :
+Les deux s'installent de la même façon :
+
+```sh
+sudo apt install ./dist/smartview_0.1.2_all.deb              # Debian 13+
+sudo apt install ./dist/smartview-autonome_0.1.2_amd64.deb   # Ubuntu, Mint, Debian 12
+```
+
+**apt télécharge et installe automatiquement les dépendances manquantes**
+depuis les dépôts de la distribution. Utilisez bien `apt install` avec un
+chemin vers le fichier (`./`), et **non** `dpkg -i`, qui ne télécharge pas
+les dépendances. Les installateurs graphiques qui s'appuient sur apt (gdebi,
+par exemple) font de même.
+
+Chaque paquet installe la commande `smartview`, l'entrée de menu (catégorie
+*Système*), le helper polkit et son action. Aucune autre étape n'est
+nécessaire ; le mot de passe administrateur est demandé à la lecture. Pour
+désinstaller : `sudo apt remove smartview` (ou `smartview-autonome`).
+
+### Construire les paquets
+
+Chaque paquet a son propre script ; les deux rangent le résultat dans `dist/`
+(ignoré par git).
+
+**`smartview`** (natif, `debian/`, debhelper) :
 
 ```sh
 sudo apt install debhelper dh-python pybuild-plugin-pyproject python3-all \
     python3-setuptools python3-pytest devscripts lintian
-dpkg-buildpackage -us -uc -b        # produit ../smartview_0.1.1_all.deb
-lintian ../smartview_0.1.1_all.deb  # contrôle de conformité (facultatif)
+./packaging/native/build.sh
 ```
 
-Installation :
+**`smartview-autonome`** (`packaging/autonome/`, sans debhelper ni root) :
 
 ```sh
-sudo apt install ../smartview_0.1.1_all.deb
+./packaging/autonome/build.sh                       # télécharge PySide6 (une fois)
+SMARTVIEW_OFFLINE=1 ./packaging/autonome/build.sh   # sans réseau, depuis le cache
 ```
 
-**apt télécharge et installe automatiquement les dépendances manquantes**
-(PySide6, smartmontools, pkexec, polkitd) depuis les dépôts de la
-distribution. Utilisez bien `apt install` avec un chemin vers le fichier
-(`./` ou `../`), et **non** `dpkg -i`, qui ne télécharge pas les dépendances.
-Les installateurs graphiques qui s'appuient sur apt (gdebi, par exemple) font
-de même.
+Le script télécharge les roues officielles de PySide6 depuis PyPI, dans la
+version figée dans `packaging/autonome/requirements.txt`. Il **refuse toute
+roue dont l'empreinte SHA-256 diffère**. Il réduit ensuite PySide6 aux modules
+utilisés (QtCore, QtGui, QtWidgets) et à leurs dépendances réelles, de 269 Mo
+à 87 Mo (`prune_pyside.py`). PySide6 et Qt sont sous licence LGPL v3 : leurs
+licences et l'origine des binaires figurent dans
+`/usr/share/doc/smartview-autonome/copyright`.
 
-Le paquet installe la commande `smartview`, l'entrée de menu (catégorie
-*Système*), le helper polkit et son action. Aucune autre étape n'est
-nécessaire ; le mot de passe administrateur est demandé à la lecture. Pour
-désinstaller : `sudo apt remove smartview`.
+Vérifié dans des conteneurs vierges (Ubuntu 22.04 et 24.04, Debian 12) :
+dépendances installées par apt, greffons d'affichage X11 et Wayland chargés,
+application démarrée, suite de tests réussie (Python 3.10, 3.11 et 3.12).
 
-**Facultatif : lecture sans mot de passe.** La règle de groupe n'est pas
-activée par le paquet ; un exemple est fourni. Pour l'activer :
+### Lecture sans mot de passe (facultatif)
+
+La règle de groupe n'est activée par aucun des deux paquets ; un exemple est
+fourni. Pour l'activer (remplacez `smartview` par `smartview-autonome` dans le
+chemin si besoin) :
 
 ```sh
 sudo groupadd --system smartview
@@ -79,7 +107,7 @@ sudo usermod -aG smartview "$USER"   # puis se reconnecter
 ```
 
 Depuis le dépôt, `sudo ./polkit/smartview-polkit.sh install --group` fait la
-même chose ; il ne modifie pas les fichiers fournis par le paquet.
+même chose ; il ne modifie pas les fichiers fournis par les paquets.
 
 ### Installation manuelle (autres systèmes, développement)
 
@@ -89,7 +117,7 @@ même chose ; il ne modifie pas les fichiers fournis par le paquet.
 sudo apt install smartmontools python3-venv
 ```
 
-Python 3.11 ou plus récent est requis.
+Python 3.10 ou plus récent est requis.
 
 #### 2. SmartView
 
@@ -314,6 +342,10 @@ smartview/
   fonts/             # UnifrakturMaguntia (SIL OFL 1.1) et sa licence
   app.py             # point d'entrée, --demo, refus du root
 polkit/              # smartview-helper, action et règle polkit, script d'installation
+debian/              # paquet natif « smartview » (Debian 13+)
+packaging/
+  native/build.sh    # construit smartview dans dist/
+  autonome/          # paquet « smartview-autonome » : PySide6 embarqué et réduit
 data/                # smartview.desktop, titre en PNG transparent
 tools/               # derive_fixtures.py, anonymize_fixtures.py, render_title.py
 tests/
@@ -369,7 +401,7 @@ Un test échoue tant qu'une fixture contient un identifiant réel.
   adaptateur USB Realtek RTL9210, détecté par smartctl en `-d sntrealtek`),
   mais pas encore sur un NVMe branché directement en PCIe.
 - RAID matériel (`megaraid`, `cciss`…) non pris en charge.
-- Linux uniquement.
+- Linux uniquement ; paquet autonome pour amd64 seulement.
 
 ## Crédits
 
