@@ -12,6 +12,11 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENSE", "smartview/fonts/OFL.txt"]
 dependencies = ["PySide6>=6.5"]
 
+[project.urls]
+Homepage = "https://github.com/M41ZO/smartview"
+Issues = "https://github.com/M41ZO/smartview/issues"
+Changelog = "https://github.com/M41ZO/smartview/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 

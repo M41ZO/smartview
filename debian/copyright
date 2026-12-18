@@ -1,5 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: smartview
+Source: https://github.com/M41ZO/smartview
 Upstream-Contact: maizo <296987703+M41ZO@users.noreply.github.com>
 
 Files: *

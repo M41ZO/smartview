@@ -1,0 +1,5 @@
+# Fins de ligne cohérentes (scripts shell, fixtures, fichiers Debian).
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.deb binary

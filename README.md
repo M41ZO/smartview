@@ -5,6 +5,11 @@
   </picture>
 </h1>
 
+<p align="center">
+  <a href="https://github.com/M41ZO/smartview/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/M41ZO/smartview/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="Licence GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue"></a>
+</p>
+
 Affichage de l'état SMART des disques sous Linux (KDE, GNOME), dans l'esprit
 de CrystalDiskInfo. SmartView s'appuie sur `smartctl --json` (smartmontools)
 et Qt 6 (PySide6).
@@ -121,7 +126,7 @@ Python 3.10 ou plus récent est requis.
 
 #### 2. SmartView
 
-Depuis le dossier du projet, choisissez l'une des deux méthodes.
+Depuis le dossier du projet (`git clone https://github.com/M41ZO/smartview.git`), choisissez l'une des deux méthodes.
 
 **Avec pipx** (commande `smartview` disponible dans `~/.local/bin`) :
 
