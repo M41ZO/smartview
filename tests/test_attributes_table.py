@@ -44,7 +44,10 @@ from .conftest import fixture_text
 pytestmark = pytest.mark.usefixtures("qapp")
 
 # QtTest n'est pas toujours installé (paquet Debian python3-pyside6.qttest à part).
-QAbstractItemModelTester = pytest.importorskip("PySide6.QtTest").QAbstractItemModelTester
+try:  # outil de vérification du contrat Qt, facultatif : les autres tests tournent sans
+    from PySide6.QtTest import QAbstractItemModelTester
+except ImportError:
+    QAbstractItemModelTester = None
 
 DISPLAY = Qt.ItemDataRole.DisplayRole
 
@@ -81,7 +84,7 @@ def qt_warnings() -> Iterator[list[str]]:
 @pytest.fixture
 def model(qt_warnings: list[str]) -> Iterator[AttributesModel]:
     model = AttributesModel()
-    tester = QAbstractItemModelTester(
+    tester = None if QAbstractItemModelTester is None else QAbstractItemModelTester(
         model, QAbstractItemModelTester.FailureReportingMode.Warning)
     yield model
     assert qt_warnings == [], "contrat QAbstractItemModel non respecté"

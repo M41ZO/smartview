@@ -51,8 +51,8 @@ installés ensemble ; apt remplace l'un par l'autre) :
 Les deux s'installent de la même façon :
 
 ```sh
-sudo apt install ./dist/smartview_0.1.2_all.deb              # Debian 13+
-sudo apt install ./dist/smartview-autonome_0.1.2_amd64.deb   # Ubuntu, Mint, Debian 12
+sudo apt install ./dist/smartview_0.1.3_all.deb              # Debian 13+
+sudo apt install ./dist/smartview-autonome_0.1.3_amd64.deb   # Ubuntu, Mint, Debian 12
 ```
 
 **apt télécharge et installe automatiquement les dépendances manquantes**

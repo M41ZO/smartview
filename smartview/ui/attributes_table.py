@@ -4,8 +4,10 @@ Architecture modèle / vue de Qt :
 - AttributesModel (QAbstractTableModel) contient les données et dit, pour
   chaque case et chaque « rôle », quoi afficher (texte, alignement, couleur
   de fond, infobulle, clé de tri…).
-- QSortFilterProxyModel s'intercale entre le modèle et la vue pour trier,
-  sans toucher à l'ordre des données sources.
+- _SortProxy (QSortFilterProxyModel) s'intercale entre le modèle et la vue
+  pour trier, sans toucher à l'ordre des données sources. Il compare les clés
+  Python lui-même : la comparaison générique de Qt, via QVariant, classe mal
+  les grands entiers bruts avec PySide6 6.8.
 - AttributesTable (QTableView) affiche le proxy.
 
 Au rafraîchissement, le modèle n'est jamais réinitialisé (pas de
@@ -149,6 +151,10 @@ class AttributesModel(QAbstractTableModel):
         lines.extend(reasons)
         return "\n".join(lines) or None
 
+    def sort_key(self, row: int, col: int) -> int | str:
+        """Clé de tri Python de la case (row, col), sans passer par QVariant."""
+        return self._sort_key(self._rows[row], col)
+
     # --- API de l'application ------------------------------------------------------
 
     def attribute_at(self, row: int) -> SmartAttribute:
@@ -197,6 +203,18 @@ class AttributesModel(QAbstractTableModel):
         self.set_attributes(())
 
 
+class _SortProxy(QSortFilterProxyModel):
+    """Tri sur les clés Python du modèle (entiers exacts, textes déjà repliés).
+
+    Chaque colonne n'a qu'un type de clé (int ou str) : la comparaison est sûre.
+    """
+
+    def lessThan(self, left: Index, right: Index) -> bool:
+        source = self.sourceModel()
+        assert isinstance(source, AttributesModel)
+        return source.sort_key(left.row(), left.column()) < source.sort_key(right.row(), right.column())
+
+
 class _RowSeparatorDelegate(QStyledItemDelegate):
     """Trait fin sous chaque ligne.
 
@@ -219,7 +237,7 @@ class AttributesTable(QTableView):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.source_model = AttributesModel(self)
-        self.proxy_model = QSortFilterProxyModel(self)
+        self.proxy_model = _SortProxy(self)
         self.proxy_model.setSourceModel(self.source_model)
         self.proxy_model.setSortRole(SORT_ROLE)
         self.setModel(self.proxy_model)

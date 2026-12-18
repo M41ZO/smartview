@@ -3,7 +3,7 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ;
 versions selon [SemVer](https://semver.org/lang/fr/).
 
-## [0.1.2] - 2026-12-18
+## [0.1.3] - 2026-12-18
 
 Première version publique.
 
@@ -25,4 +25,10 @@ Première version publique.
 - `smartview-autonome` : Ubuntu 22.04 / 24.04, Linux Mint 21 / 22, Debian 12
   (PySide6 6.8.2 embarqué et réduit).
 
-[0.1.2]: https://github.com/M41ZO/smartview/releases/tag/v0.1.2
+### Corrigé (par rapport aux paquets 0.1.2 non publiés)
+
+- Tri de la colonne « Valeur brute » : avec PySide6 6.8, les grandes valeurs
+  (au-delà de 2³¹) étaient mal classées. Le tri compare désormais les clés
+  Python elles-mêmes.
+
+[0.1.3]: https://github.com/M41ZO/smartview/releases/tag/v0.1.3
